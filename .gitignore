@@ -15,5 +15,6 @@
 !docs/
 !docs/**
 !update.json
+!upstream.json
 !.claude/
 !.claude/settings.json
