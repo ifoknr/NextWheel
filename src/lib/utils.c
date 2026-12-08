@@ -110,6 +110,7 @@ struct maps *parse_maps(const char *filename) {
   }
 
   close(fd);
+  fd = -1;
 
   if (used == 0) {
     LOGE("Empty %s", filename);
@@ -160,7 +161,7 @@ struct maps *parse_maps(const char *filename) {
 
   cleanup:
     munmap(region, capacity);
-    close(fd);
+    if (fd != -1) close(fd);
 
     return NULL;
 }
