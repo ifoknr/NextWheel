@@ -59,9 +59,11 @@ The only feature that requires setup is RVU (ReVanced Umount). Despite the name,
 ReVanced/Morphe modules MUST include a `tw_config` file in their module folder with the following content:
 
 ```properties
-module_type=revanced (or morphe)
+module_type=revanced
 allow_umount=true
 ```
+
+For Morphe modules, use `module_type=morphe` instead. The value must be exactly `revanced` or `morphe` (lowercase, nothing else on the line, Unix line endings).
 
 Which will allow NextWheel to enumerate the amount of ReVanced/Morphe modules -- hence amount of mounts it should find -- and umount them. This is the same file Treat Wheel reads, so modules that already support Treat Wheel work unchanged.
 
