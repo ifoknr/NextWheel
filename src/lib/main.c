@@ -255,9 +255,19 @@ __attribute__((constructor)) static void tw_initialization(void) {
   }
 
   /* INFO: Global initialization */
-  do_preinitialize();
+  /* INFO: Without the maps, ReZygisk's library can't be found. Leaving rz_dev at 0 makes
+             pre*Specialize dlclose NextWheel. */
+  struct maps *maps = do_preinitialize() ? get_global_maps() : NULL;
+  if (!maps) {
+    LOGE("Failed to parse maps, requested to dlclose NextWheel.");
 
-  struct maps *maps = get_global_maps();
+    g_state.is_ignoring = true;
+
+    do_deinitialize();
+
+    return;
+  }
+
   for (size_t i = 0; i < maps->size; i++) {
     struct map *map = &maps->maps[i];
     if (!map->path || !strstr(map->path, "rezygisk")) continue;
