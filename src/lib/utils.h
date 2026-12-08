@@ -37,6 +37,7 @@ struct map {
 struct maps {
   struct map *maps;
   size_t size;
+  size_t region_size;
 };
 
 struct mountinfo {
@@ -147,6 +148,6 @@ time_t mono_sec_now(void);
   bool update_mnt_ns(enum mount_namespace_state mns_state);
 #endif
 
-struct tw_mem_info tw_get_mem_info(struct maps *maps);
+struct tw_mem_info tw_get_mem_info(void);
 
 #endif /* UTILS_H */
