@@ -2,6 +2,18 @@
 
 <!-- Each "## vX.Y.Z" section is the release notes and the Telegram post: the Arabic bullets, then a line "**English**" and the same bullets in English. Keep it short (about 760 characters). Commits show IFOKNR only. -->
 
+## v0.0.21
+- تحديثات من Treat Wheel: إصلاح تسرّب ذاكرة في مسارات الأخطاء، وإخفاء أقوى (قراءة maps صارت أخفى، ومعرفة مكان المكتبة بدون قراءة ملفات، وتنظيف بقايا الخصائص).
+- إصلاح منطق إخفاء AH وتحسينه.
+- RVU يدعم وحدات Morphe مع ReVanced.
+- فحص يومي ينبهك لما ينزل تحديث جديد في Treat Wheel.
+
+**English**
+- From Treat Wheel: memory leaks fixed on error paths, and stronger hiding (stealthier maps parsing, the library region found without reading files, leftover property bytes cleaned).
+- AH hiding logic fixed and improved.
+- RVU supports Morphe modules alongside ReVanced.
+- A daily check flags new Treat Wheel changes.
+
 ## v0.0.20
 - شكل جديد (تصميم 5): حالة الأداة بخط كبير ونقطة لون وحدة، خطوط رفيعة بدل الكروت، مفاتيح وأزرار مربّعة، وأرقام بخط mono. داكن وفاتح، ونفس الشكل في أدوات NEXT الثلاث.
 - Soft reboot يطلب تأكيد قبل ما يعيد تشغيل Zygote، لأنه يقفل كل التطبيقات.

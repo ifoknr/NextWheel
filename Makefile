@@ -63,13 +63,17 @@ release:
 	$(MAKE) -s build BUILD_TYPE=release
 
 build:
+	@rm -f build/NextWheel.zip
+
 	@echo Creating required directories...
 	@mkdir -p $(ZYGISK_PATH) > /dev/null
 	@mkdir -p $(CMD_PATH) > /dev/null
 
+	@# INFO: A for loop only returns the status of its last iteration, so stop at
+	@#         the first architecture that fails instead of zipping a broken build.
 	@for arch in $(ARCHS); do  \
 	  echo "Compiling for $$arch...";  \
-	  $(MAKE) -s compile_arch ARCH=$$arch;  \
+	  $(MAKE) -s compile_arch ARCH=$$arch || exit 1;  \
 	done
 
 	@echo Copying module.prop file...
@@ -85,7 +89,6 @@ build:
 		sed -i 's/ display: none;//g' $(BUILD_PATH)/webroot/js/pages/home/index.html; \
 	fi
 
-	@rm -f build/NextWheel.zip
 	@(cd $(BUILD_PATH) && zip -r ../NextWheel.zip .) > /dev/null
 
 compile_arch:
@@ -108,7 +111,7 @@ clean:
 analyze:
 	@for arch in $(ARCHS); do              \
 	  echo "Analyzing for $$arch...";      \
-	  $(MAKE) -s analyze_arch ARCH=$$arch; \
+	  $(MAKE) -s analyze_arch ARCH=$$arch || exit 1; \
 	done
 
 analyze_arch:

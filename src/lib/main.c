@@ -35,8 +35,8 @@ JNIEnv *tw_env;
 
 /* INFO: Global variables, the same for all processes */
 void *rz_base = NULL;
-dev_t rz_dev;
-ino_t rz_ino;
+dev_t rz_dev = 0;
+ino_t rz_ino = 0;
 
 struct tw_mem_info tw_info;
 
@@ -47,6 +47,7 @@ int cfd = -1;
 struct module_state g_state = { 0 };
 
 int my_munmap(void *addr, size_t length) {
+  LOGD("munmap called with addr=%p, length=%zu", addr, length);
   if (addr == rz_base) {
     LOGD("munmap: dladdr failed, found ReZygisk's library");
 
@@ -99,7 +100,7 @@ int my_munmap(void *addr, size_t length) {
 void preSpecialize(const char *process_name) {
   int tmp_fd = api_table->connectCompanion(api_table->impl);
   if (tmp_fd == -1)
-    return;
+    goto cleanup;
 
   /* INFO: To not create fd gaps, we move the companion fd to a reserved high fd. 300 is random.  */
   #define TW_CFD_RESERVED 300
@@ -124,7 +125,7 @@ void preSpecialize(const char *process_name) {
 
     g_state.is_ignoring = true;
 
-    return;
+    goto cleanup;
   }
 
   /* INFO: Ignore everyone and everything will make NextWheel completely disappear and behave like
@@ -133,7 +134,7 @@ void preSpecialize(const char *process_name) {
   if (g_state.is_ignoring) {
     LOGI("Module is set to be ignoring, requested to dlclose NextWheel.");
 
-    return;
+    goto cleanup;
   }
 
   /* INFO: Part of module status system */
@@ -152,27 +153,32 @@ void preSpecialize(const char *process_name) {
       ((flags & PROCESS_ON_DENYLIST) != PROCESS_ON_DENYLIST && !g_state.disable_denylist_logic_inversion)) {
     LOGI("Process is on denylist, cleaning extended traces.");
 
-    if (!g_state.disable_gsi_hiding && !do_gsi_hiding(api_table, tw_env)) return;
-    if (!g_state.disable_zygote_mountinfo_leak_fixing && !do_zygote_mountinfo_leak_hiding(api_table, tw_env)) return;
-    if (!g_state.disable_maps_hiding && !do_maps_hiding(api_table, tw_env)) return;
-    if (!g_state.disable_custom_font_loading && !do_custom_font_loading(api_table, tw_env)) return;
-    if (!g_state.disable_frida_traces_hiding && !do_frida_hiding(api_table, tw_env)) return;
+    if (!g_state.disable_gsi_hiding && !do_gsi_hiding(api_table, tw_env)) goto cleanup;
+    if (!g_state.disable_zygote_mountinfo_leak_fixing && !do_zygote_mountinfo_leak_hiding(api_table, tw_env)) goto cleanup;
+    if (!g_state.disable_maps_hiding && !do_maps_hiding(api_table, tw_env)) goto cleanup;
+    if (!g_state.disable_custom_font_loading && !do_custom_font_loading(api_table, tw_env)) goto cleanup;
+    if (!g_state.disable_frida_traces_hiding && !do_frida_hiding(api_table, tw_env)) goto cleanup;
   }
 
   if (!g_state.disable_denylist_logic_inversion) {
-    if (!do_denylist_logic_inversion(api_table, tw_env, flags)) return;
+    if (!do_denylist_logic_inversion(api_table, tw_env, flags)) goto cleanup;
   }
 
   if (((flags & PROCESS_ON_DENYLIST) == PROCESS_ON_DENYLIST && g_state.disable_denylist_logic_inversion) || 
       ((flags & PROCESS_ON_DENYLIST) != PROCESS_ON_DENYLIST && !g_state.disable_denylist_logic_inversion)) {
-    if (!g_state.disable_revanced_mounts_umount && !do_revanced_mounts_umount(api_table, tw_env, process_name)) return;
+    if (!g_state.disable_revanced_mounts_umount && !do_revanced_mounts_umount(api_table, tw_env, process_name)) goto cleanup;
   }
+
+  cleanup:
+    do_deinitialize();
 }
 
 void preAppSpecialize(void *mod_data, struct AppSpecializeArgs *args) {
   (void) mod_data; (void) args;
 
-  if (g_state.is_ignoring) {
+  if (rz_dev == 0 || rz_ino == 0 || tw_info.start == 0 || tw_info.size == 0) {
+    do_deinitialize();
+
     api_table->setOption(api_table->impl, DLCLOSE_MODULE_LIBRARY);
 
     return;
@@ -185,7 +191,35 @@ void preAppSpecialize(void *mod_data, struct AppSpecializeArgs *args) {
 
   LOGD("Now setting custom unmap hook to hide NextWheel's library");
   api_table->pltHookRegister(rz_dev, rz_ino, "munmap", (void *)my_munmap, NULL);
-  api_table->pltHookCommit();
+  if (!api_table->pltHookCommit()) {
+    LOGE("Failed to commit plt hook for munmap, requested to dlclose NextWheel.");
+
+    do_deinitialize();
+
+    /* INFO: my_munmap will never run, so end the module status system here as it would:
+               HIDING removes this process' entry, which INJECTED already added, so it is
+               not taken as a crash. */
+    if (cfd != -1) {
+      enum daemon_operations op = DAEMON_CHECK_POINT;
+      write_loop(cfd, &op, sizeof(op));
+
+      enum module_status status = MODULE_STATUS_HIDING;
+      write_loop(cfd, &status, sizeof(status));
+
+      uint32_t pid = getpid();
+      write_loop(cfd, &pid, sizeof(pid));
+
+      op = DAEMON_GOODBYE;
+      write_loop(cfd, &op, sizeof(op));
+
+      close(cfd);
+      cfd = -1;
+    }
+
+    api_table->setOption(api_table->impl, DLCLOSE_MODULE_LIBRARY);
+
+    return;
+  }
 
   enum daemon_operations op = DAEMON_CHECK_POINT;
   write_loop(cfd, &op, sizeof(op));
@@ -200,7 +234,9 @@ void preAppSpecialize(void *mod_data, struct AppSpecializeArgs *args) {
 void preServerSpecialize(void *mod_data, struct ServerSpecializeArgs *args) {
   (void) mod_data; (void) args;
 
-  if (g_state.is_ignoring) {
+  if (rz_dev == 0 || rz_ino == 0 || tw_info.start == 0 || tw_info.size == 0) {
+    do_deinitialize();
+
     api_table->setOption(api_table->impl, DLCLOSE_MODULE_LIBRARY);
 
     return;
@@ -243,9 +279,19 @@ __attribute__((constructor)) static void tw_initialization(void) {
   }
 
   /* INFO: Global initialization */
-  do_preinitialize();
+  /* INFO: Without the maps, ReZygisk's library can't be found. Leaving rz_dev at 0 makes
+             pre*Specialize dlclose NextWheel. */
+  struct maps *maps = do_preinitialize() ? get_global_maps() : NULL;
+  if (!maps) {
+    LOGE("Failed to parse maps, requested to dlclose NextWheel.");
 
-  struct maps *maps = get_global_maps();
+    g_state.is_ignoring = true;
+
+    do_deinitialize();
+
+    return;
+  }
+
   for (size_t i = 0; i < maps->size; i++) {
     struct map *map = &maps->maps[i];
     if (!map->path || !strstr(map->path, "rezygisk")) continue;
@@ -267,7 +313,16 @@ __attribute__((constructor)) static void tw_initialization(void) {
     return;
   }
 
-  tw_info = tw_get_mem_info(maps);
+  tw_info = tw_get_mem_info();
+  if (tw_info.start == 0 || tw_info.size == 0) {
+    LOGE("Failed to get NextWheel's memory region, requested to dlclose NextWheel.");
+
+    g_state.is_ignoring = true;
+
+    do_deinitialize();
+
+    return;
+  }
 
   LOGD("NextWheel memory region: start=%p, size=%zu", (void *)tw_info.start, tw_info.size);
 }
@@ -278,6 +333,7 @@ void zygisk_module_entry(struct api_table *table, JNIEnv *env) {
 
   static struct module_abi abi = {
     .api_version = 5,
+    .impl = "TW FTW",
     .preAppSpecialize = preAppSpecialize,
     .postAppSpecialize = postAppSpecialize,
     .preServerSpecialize = preServerSpecialize,
@@ -767,6 +823,8 @@ void zygisk_companion_entry(int module_fd) {
         if (!tmp_states) {
           PLOGE("Failed to allocate memory for process states");
 
+          pthread_mutex_unlock(&process_states_lock);
+
           goto cleanup;
         }
         process_states = tmp_states;
@@ -914,7 +972,7 @@ void zygisk_companion_entry(int module_fd) {
             }
 
             /*
-              module_type=revanced
+              module_type=revanced (or morphe)
               allow_umount=true
             */
             FILE *config_fp = fopen(path, "r");
@@ -947,10 +1005,10 @@ void zygisk_companion_entry(int module_fd) {
 
             fclose(config_fp);
 
-            if (str_equal(module_type, "revanced") && allow_umount) {
+            if ((str_equal(module_type, "revanced") || str_equal(module_type, "morphe")) && allow_umount) {
               tw_rvx_modules_size++;
 
-              LOGD("Module %s is a ReVanced module with umount allowed.", entry->d_name);
+              LOGD("Module %s is a %s module with umount allowed.", entry->d_name, module_type);
             }
           }
 
