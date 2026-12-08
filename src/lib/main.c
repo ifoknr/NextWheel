@@ -799,6 +799,8 @@ void zygisk_companion_entry(int module_fd) {
         if (!tmp_states) {
           PLOGE("Failed to allocate memory for process states");
 
+          pthread_mutex_unlock(&process_states_lock);
+
           goto cleanup;
         }
         process_states = tmp_states;
