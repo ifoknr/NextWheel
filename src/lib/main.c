@@ -195,6 +195,30 @@ void preAppSpecialize(void *mod_data, struct AppSpecializeArgs *args) {
     LOGE("Failed to commit plt hook for munmap, requested to dlclose NextWheel.");
 
     do_deinitialize();
+
+    /* INFO: my_munmap will never run, so end the module status system here as it would:
+               HIDING removes this process' entry, which INJECTED already added, so it is
+               not taken as a crash. */
+    if (cfd != -1) {
+      enum daemon_operations op = DAEMON_CHECK_POINT;
+      write_loop(cfd, &op, sizeof(op));
+
+      enum module_status status = MODULE_STATUS_HIDING;
+      write_loop(cfd, &status, sizeof(status));
+
+      uint32_t pid = getpid();
+      write_loop(cfd, &pid, sizeof(pid));
+
+      op = DAEMON_GOODBYE;
+      write_loop(cfd, &op, sizeof(op));
+
+      close(cfd);
+      cfd = -1;
+    }
+
+    api_table->setOption(api_table->impl, DLCLOSE_MODULE_LIBRARY);
+
+    return;
   }
 
   enum daemon_operations op = DAEMON_CHECK_POINT;
