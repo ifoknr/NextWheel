@@ -120,6 +120,13 @@
         "restartMessage": "كل التطبيقات المفتوحة تتقفل وواجهة أندرويد تعيد التشغيل.",
         "restartConfirm": "إعادة التشغيل",
         "cancel": "إلغاء"
+      },
+      "hero": {
+        "protections": "الحمايات",
+        "logs": "السجلات الحية"
+      },
+      "device": {
+        "copyHint": "اضغط على أي قيمة لنسخها"
       }
     },
     "actions": {
@@ -167,6 +174,54 @@
       "fridaTracesHiding": {
         "title": "إيقاف إخفاء آثار Frida",
         "description": "يجعل NextWheel يتوقف عن إخفاء آثار الحقن التي يتركها Frida."
+      },
+      "sections": {
+        "mode": "الوضع",
+        "protections": "الحمايات",
+        "tools": "الأدوات"
+      },
+      "magiskOnly": "لـ Magisk فقط",
+      "magiskOnlyHint": "يعمل مع Magisk فقط. الروت عندك {root}، لذلك يعرض هذا المفتاح الإعداد المحفوظ ولا يمكن تغييره من هنا.",
+      "ignoringBanner": "وضع التجاهل مفعّل، لذلك كل الحمايات موقوفة مؤقتاً. أطفئه حتى تقدر تغيّرها.",
+      "stateError": "تعذّرت قراءة ملف حالة NextWheel.",
+      "saveError": "تعذّر حفظ التغيير.",
+      "on": {
+        "propSpoofing": {
+          "title": "تزييف الخصائص (props)",
+          "description": "يزيّف الخصائص الحساسة والخاصة بالرومات المعدّلة. يحتاج إعادة تشغيل حتى يطبَّق التغيير."
+        },
+        "gsiTraceHiding": {
+          "title": "إخفاء آثار GSI",
+          "description": "يُخفي آثار GSI."
+        },
+        "zygoteMountInfoLeakFixing": {
+          "title": "إصلاح تسريب mountinfo في Zygote",
+          "description": "يُصلح تسريب mountinfo الذي يسببه Zygote، فيظهر كما يكون في جهاز بدون روت. يتطلب أندرويد 11 أو أحدث."
+        },
+        "mapsHiding": {
+          "title": "إخفاء maps",
+          "description": "يُخفي الخرائط المشبوهة في الذاكرة. هذا النوع من الإخفاء محدود الفائدة، لكنه يساعد على تجاوز بعض أدوات الكشف."
+        },
+        "ReVancedModuleMountsHiding": {
+          "title": "إخفاء تركيبات وحدات ReVanced",
+          "description": "يُخفي التركيبات التي تنشئها وحدات ReVanced على مستوى النظام. يجب أن تدعم وحدة ReVanced برنامج NextWheel حتى تُلغى تركيباتها."
+        },
+        "customFontLoading": {
+          "title": "تحميل الخطوط المخصصة",
+          "description": "يُحمّل الخطوط المخصصة من النظام."
+        },
+        "denylistLogicInversion": {
+          "title": "عكس منطق DenyList",
+          "description": "يعكس DenyList، مثل SuList في Magisk Kitsune. أطفئه حتى تُخفى صلاحية الروت عن التطبيقات الموجودة في DenyList ولا تُخفى عن غيرها."
+        },
+        "moduleLoadingTracesHiding": {
+          "title": "إخفاء آثار تحميل الوحدات",
+          "description": "يُخفي الآثار التي تتركها بعض الوحدات أثناء تحميلها."
+        },
+        "fridaTracesHiding": {
+          "title": "إخفاء آثار Frida",
+          "description": "يُخفي آثار الحقن التي يتركها Frida."
+        }
       }
     },
     "settings": {
@@ -188,10 +243,54 @@
       "moduleDevelopers": "مطوّر (مطوّرو) الوحدة",
       "WebUIDevelopers": "مطوّر (مطوّرو) الواجهة",
       "moduleLicense": "رخصة الوحدة",
-      "basedOn": "مبني على Treat Wheel من تطوير"
+      "basedOn": "مبني على Treat Wheel من تطوير",
+      "appearance": "المظهر",
+      "general": "عام",
+      "about": "حول",
+      "version": "الإصدار",
+      "mode": {
+        "title": "الوضع",
+        "light": "فاتح",
+        "dark": "داكن",
+        "amoled": "أسود",
+        "system": "النظام"
+      },
+      "colors": {
+        "colors": "الألوان",
+        "mine": "من صورك",
+        "soft": "هادية"
+      },
+      "basedOnShort": "مبني على",
+      "treatWheelDevelopers": "مطوّرو Treat Wheel"
+    },
+    "mini_actions_logs": {
+      "title": "السجلات الحية",
+      "live": "مباشر",
+      "paused": "متوقف",
+      "pause": "إيقاف مؤقت",
+      "resume": "استئناف",
+      "clear": "مسح",
+      "save": "حفظ",
+      "search": "تصفية السجلات",
+      "all": "الكل",
+      "empty": "لا توجد سجلات لـ NextWheel الآن. يسجّل NextWheel فقط عندما يبدأ تطبيق يُخفي عنه، أو عند حدوث مشكلة، وأندرويد يحذف السجلات القديمة بعد فترة. القائمة الفارغة لا تعني أن NextWheel متوقف: الرئيسية تبيّن إذا كان يُخفي.",
+      "saved": "تم الحفظ في {path}",
+      "saveFailed": "تعذّر حفظ السجلات"
+    },
+    "mini_settings_language": {
+      "title": "اللغة"
     }
   },
   "globals": {
-    "unknown": "غير معروف"
+    "unknown": "غير معروف",
+    "copy": "نسخ",
+    "copied": "تم النسخ إلى الحافظة",
+    "cancel": "إلغاء",
+    "close": "إغلاق",
+    "updated": "آخر تحديث {time}",
+    "justNow": "الآن",
+    "secondsAgo": "منذ {n}",
+    "toggleMode": "التبديل بين الفاتح والداكن",
+    "refreshNow": "تحديث"
   }
 }

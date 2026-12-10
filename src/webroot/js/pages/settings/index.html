@@ -1,73 +1,95 @@
-<!-- INFO: Settings page -->
-<div id="panel_home" class="panel tw_list">
-  <div class="header">NextWheel: {{title}} </div>
-  <div style="padding: 10px 0px;"></div>
-
-  <!-- INFO: Change language -->
-  <button type="button" id="lang_page_toggle" class="small_card dimc card_animation" style="margin-top: 15px; width: calc(100% - 32px);">
-    <div class="dimc" style="display: inline-block;">
-      <div class="dimc content" style="font-size: 14.5px; padding-left: 5px; padding-top: 6px; padding-bottom: 2px;">
-        {{language.title}}
-      </div>
-      <div class="dimc desc" style="font-size: 12.5px; padding-left: 5px; padding-bottom: 6px;">
-        {{language.description}}
-      </div>
+<div class="kit-page">
+  <header class="kit-header">
+    <div class="kit-brand"><img data-kit-sticker alt="" width="40" height="40"></div>
+    <div class="kit-htext">
+      <h1 class="kit-htitle">{{title}}</h1>
+      <div class="kit-hsub" data-app-sub translate="no">&nbsp;</div>
     </div>
-  </button>
-
-  <!-- INFO: Theme (day/night) selector -->
-  <div class="dim card" style="margin-top: 15px;">
-    <div class="dimc content action_card_title" style="font-size: 14.5px; padding-bottom: 10px;">
-      {{theme.title}}
+    <div class="kit-hactions">
+      <button type="button" class="kit-iconbtn" data-kit-mode-toggle aria-label="{{toggleMode}}"></button>
     </div>
-    <div class="tw_seg" id="tw_theme_seg">
-      <button type="button" class="tw_seg_btn dimc" data-theme-opt="system">{{theme.system}}</button>
-      <button type="button" class="tw_seg_btn dimc" data-theme-opt="dark">{{theme.dark}}</button>
-      <button type="button" class="tw_seg_btn dimc" data-theme-opt="light">{{theme.light}}</button>
-    </div>
-  </div>
+  </header>
 
-  <div class="small_card dimc" style="margin-top: 15px;">
-    <div class="action_card">
-      <div class="dimc content action_card_title">
-        {{fullscreen.title}}
-      </div>
-      <div class="dimc desc action_card_description">
-        {{fullscreen.description}}
-      </div>
-    </div>
+  <main class="kit-main">
+    <div class="kit-grid">
+      <!-- INFO: Appearance: mode, language and colors -->
+      <section class="kit-sec">
+        <h2 class="kit-sec-title">{{appearance}}</h2>
+        <div class="kit-card kit-setcard kit-rim">
+          <div class="kit-setrow">
+            <span class="kit-setrow-label">{{mode.title}}</span>
+            <div id="nw_mode" class="kit-seg" role="group" aria-label="{{mode.title}}">
+              <button type="button" data-mode="system">{{mode.system}}</button>
+              <button type="button" data-mode="light">{{mode.light}}</button>
+              <button type="button" data-mode="dark">{{mode.dark}}</button>
+              <button type="button" data-mode="amoled">{{mode.amoled}}</button>
+            </div>
+          </div>
+          <div class="kit-setrow">
+            <span class="kit-setrow-label">{{language.title}}</span>
+            <button type="button" id="lang_page_toggle" class="kit-valbtn" aria-label="{{language.title}}">
+              <span id="nw_lang_name"><bdi>&nbsp;</bdi></span>
+              <span data-kit-icon="chevron-right" class="kit-chev" style="display: flex;"></span>
+            </button>
+          </div>
+          <div id="nw_theme_picker" class="kit-themes"></div>
+        </div>
+      </section>
 
-    <label class="switch dimc">
-      <input id="tw_webui_fullscreen_switch" type="checkbox">
-      <span class="slider"></span>
-    </label>
-  </div>
+      <!-- INFO: General -->
+      <section class="kit-sec">
+        <h2 class="kit-sec-title">{{general}}</h2>
+        <div class="kit-list kit-rim">
+          <label class="kit-row">
+            <span class="kit-ibox" data-kit-icon="smartphone"></span>
+            <span class="kit-row-body">
+              <span class="kit-row-title">{{fullscreen.title}}</span>
+              <span class="kit-row-desc">{{fullscreen.description}}</span>
+            </span>
+            <span class="kit-switch">
+              <input id="tw_webui_fullscreen_switch" type="checkbox" role="switch">
+              <span class="kit-switch-track"><span class="kit-switch-thumb" data-kit-icon="check" data-kit-size="12"></span></span>
+            </span>
+          </label>
+        </div>
+      </section>
 
-  <!-- INFO: Credit card. Elements with credit-link open that page when tapped. -->
-  <div class="dim card" style="margin-top: 15px;">
-    <div class="dimc content">
-      <div id="mcre_title" class="dimc" style="font-size: 14.5px">{{moduleDevelopers}}</div>
-      <button type="button" id="credit_ifoknr" credit-link="https://github.com/ifoknr" class="dimc desc tw_credit" style="display: block; font-size: 12.5px; margin-top: 3px;">
-        <img class="tw_sig tw_sig_dark" src="assets/ifoknr-dark.svg" alt="IFOKNR"><img class="tw_sig tw_sig_light" src="assets/ifoknr-light.svg" alt="IFOKNR"> <span class="tw_credit_url">github.com/ifoknr</span>
-      </button>
-      <div class="dimc desc" style="font-size: 12.5px; margin-top: 3px;">
-        {{basedOn}}: <button type="button" id="credit_thepedroo" credit-link="https://github.com/ThePedroo" class="tw_credit">ThePedroo</button>, <button type="button" id="credit_rainyxeon" credit-link="https://github.com/RainyXeon" class="tw_credit">RainyXeon</button>
-      </div>
+      <!-- INFO: About and credits. credit-link opens the page in the browser. -->
+      <section class="kit-sec">
+        <h2 class="kit-sec-title">{{about}}</h2>
+        <div class="kit-kv kit-rim">
+          <div class="kit-kv-row">
+            <span class="kit-kv-k">{{version}}</span>
+            <span class="kit-kv-v" data-app-sub dir="ltr" translate="no">NextWheel</span>
+          </div>
+          <div class="kit-kv-row">
+            <span class="kit-kv-k">{{moduleDevelopers}}</span>
+            <button type="button" credit-link="github.com/ifoknr" class="kit-link" translate="no">IFOKNR</button>
+          </div>
+          <div class="kit-kv-row">
+            <span class="kit-kv-k">{{basedOnShort}}</span>
+            <span class="kit-kv-v" dir="ltr" translate="no">Treat Wheel</span>
+          </div>
+          <div class="kit-kv-row">
+            <span class="kit-kv-k">{{treatWheelDevelopers}}</span>
+            <span class="kit-kv-v" dir="ltr" translate="no">
+              <button type="button" credit-link="github.com/ThePedroo" class="kit-link">ThePedroo</button>,
+              <button type="button" credit-link="github.com/RainyXeon" class="kit-link">RainyXeon</button>
+            </span>
+          </div>
+          <div class="kit-kv-row">
+            <span class="kit-kv-k">{{WebUIDevelopers}}</span>
+            <span class="kit-kv-v" dir="ltr" translate="no">
+              <button type="button" credit-link="github.com/ifoknr" class="kit-link">IFOKNR</button>,
+              <button type="button" credit-link="github.com/RainyXeon" class="kit-link">RainyXeon</button>
+            </span>
+          </div>
+          <div class="kit-kv-row">
+            <span class="kit-kv-k">{{moduleLicense}}</span>
+            <span class="kit-kv-v" dir="ltr" translate="no">AGPLv3</span>
+          </div>
+        </div>
+      </section>
     </div>
-
-    <div class="dimc" style="margin-top: 15px;">
-      <div id="webcre_title" class="dimc" style="font-size: 14.5px">{{WebUIDevelopers}}</div>
-      <div class="dimc desc" style="font-size: 12.5px; margin-top: 3px;">
-        <button type="button" id="credit_ifoknr_webui" credit-link="https://github.com/ifoknr" class="tw_credit"><img class="tw_sig tw_sig_dark" src="assets/ifoknr-dark.svg" alt="IFOKNR"><img class="tw_sig tw_sig_light" src="assets/ifoknr-light.svg" alt="IFOKNR"></button>, <button type="button" id="credit_rainyxeon_webui" credit-link="https://github.com/RainyXeon" class="tw_credit">RainyXeon</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- INFO: License card -->
-  <div class="dim card" style="margin-top: 15px;">
-    <div class="dimc content">
-      <div id="mlic_title" class="dimc" style="font-size: 14.5px">{{moduleLicense}}</div>
-      <div class="dimc desc" style="font-size: 12.5px; margin-top: 3px;">AGPLv3</div>
-    </div>
-  </div>
+  </main>
 </div>

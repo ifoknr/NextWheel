@@ -1,230 +1,200 @@
 import utils from '../utils.js'
+import { whichCurrentPage } from '../navbar.js'
+import { getStrings } from '../pageLoader.js'
+import { toast } from '../../kernelsu.js'
+import { runTool, toolsHTML } from '../../tools.js'
+import { PROTECTIONS, escapeHTML, getEnv, getRootImpl, haptic, readState, rootLabel, writeState } from '../../nw.js'
 
-import { exec, toast } from '../../kernelsu.js'
+/* INFO: The order the switches have always had on this page. */
+const ORDER = [
+  'disable_prop_spoofing',
+  'disable_gsi_hiding',
+  'disable_zygote_mountinfo_leak_fixing',
+  'disable_maps_hiding',
+  'disable_revanced_mounts_umount',
+  'disable_custom_font_loading',
+  'disable_denylist_logic_inversion',
+  'disable_module_loading_traces_hiding',
+  'disable_frida_traces_hiding'
+]
 
-function _writeState(HidingState) {
-  let state = ''
+const ITEMS = ORDER.map((flag) => PROTECTIONS.find((protection) => protection.flag === flag))
 
-  if (HidingState.isIgnoring) state += 'ignoring=true\n'
-  if (HidingState.isSpoofingProps) state += 'disable_prop_spoofing=true\n'
-  if (HidingState.isHidingGSI) state += 'disable_gsi_hiding=true\n'
-  if (HidingState.isHidingZygoteLeak) state += 'disable_zygote_mountinfo_leak_fixing=true\n'
-  if (HidingState.isMapsHiding) state += 'disable_maps_hiding=true\n'
-  if (HidingState.isRevancedMountsUmount) state += 'disable_revanced_mounts_umount=true\n'
-  if (HidingState.isCustomFontLoading) state += 'disable_custom_font_loading=true\n'
-  if (HidingState.isDenylistLogicInversion) state += 'disable_denylist_logic_inversion=true\n'
-  if (HidingState.isModuleLoadingTracesHiding) state += 'disable_module_loading_traces_hiding=true\n'
-  if (HidingState.isFridaTracesHiding) state += 'disable_frida_traces_hiding=true\n'
+/* INFO: In-memory copy of the state file; re-read every time the page is shown, so a change
+           made elsewhere (another WebUI, the action button) is never overwritten. */
+let flags = {}
+let stateOk = false
+let rootImpl = null
+let env = null
+let busy = false
 
-  /* INFO: description.sh refreshes the count shown in the root manager's module list. */
-  return exec(`echo "${state}" > /data/adb/treat_wheel/state; sh /data/adb/modules/treat_wheel/description.sh`)
+function switchId(flag) {
+  return `nw_sw_${flag}`
 }
 
-const HidingState = {
-  isIgnoring: false,
-  isSpoofingProps: false,
-  isHidingGSI: false,
-  isHidingZygoteLeak: false,
-  isMapsHiding: false,
-  isRevancedMountsUmount: false,
-  isCustomFontLoading: false,
-  isDenylistLogicInversion: false,
-  isModuleLoadingTracesHiding: false,
-  isFridaTracesHiding: false
+function rowsHTML(strings) {
+  return ITEMS.map((item) => {
+    const label = strings.on?.[item.action] || {}
+    const tags = []
+    if (item.tag) tags.push(`<span class="kit-tag is-mute">${escapeHTML(strings.flags[item.tag])}</span>`)
+    if (item.magiskOnly) tags.push(`<span class="kit-tag nw_magisk_tag" hidden>${escapeHTML(strings.magiskOnly)}</span>`)
+
+    return `
+      <label class="kit-row nw_sw_row" data-flag="${item.flag}">
+        <span class="kit-ibox" data-kit-icon="${item.icon}"></span>
+        <span class="kit-row-body">
+          <span class="kit-row-title">${tags.join('')}${escapeHTML(label.title)}</span>
+          <span class="kit-row-desc">${escapeHTML(label.description)}</span>
+          ${item.magiskOnly ? '<span class="kit-row-desc nw_magisk_hint" hidden></span>' : ''}
+        </span>
+        <span class="kit-switch">
+          <input id="${switchId(item.flag)}" type="checkbox" role="switch">
+          <span class="kit-switch-track"><span class="kit-switch-thumb" data-kit-icon="check" data-kit-size="12"></span></span>
+        </span>
+      </label>
+    `
+  }).join('')
+}
+
+/* INFO: Reflects `flags` on the switches. Ignore mode locks every protection. The
+           denylist inversion is Magisk only: on any other root its switch shows the saved
+           value read only, instead of locking itself after one tap as it used to. */
+function paint(strings) {
+  const rootName = env ? rootLabel(env, strings) : (rootImpl || strings.unknown)
+  const ignoring = flags.ignoring === true
+
+  const ignore = document.getElementById('tw_ignore_switch')
+  if (ignore) {
+    ignore.checked = ignoring
+    ignore.disabled = !stateOk
+  }
+
+  const ignoreIcon = document.getElementById('actions_ignore_icon')
+  if (ignoreIcon) ignoreIcon.className = `kit-ibox ${ignoring ? 'is-warn' : 'is-mute'}`
+
+  const banner = document.getElementById('actions_ignoring')
+  if (banner) banner.hidden = !ignoring
+
+  const error = document.getElementById('actions_state_error')
+  if (error) error.hidden = stateOk
+
+  for (const item of ITEMS) {
+    const input = document.getElementById(switchId(item.flag))
+    if (!input) continue
+
+    const row = input.closest('.nw_sw_row')
+    const magiskLocked = item.magiskOnly && rootImpl !== 'Magisk'
+
+    input.checked = flags[item.flag] !== true
+    input.disabled = !stateOk || ignoring || magiskLocked
+    row.classList.toggle('is-locked', input.disabled)
+
+    if (item.magiskOnly) {
+      row.querySelector('.nw_magisk_tag').hidden = !magiskLocked
+
+      const hint = row.querySelector('.nw_magisk_hint')
+      hint.hidden = !magiskLocked
+      hint.innerHTML = magiskLocked ? escapeHTML(strings.magiskOnlyHint).replace('{root}', `<bdi>${escapeHTML(rootName)}</bdi>`) : ''
+    }
+  }
+}
+
+async function readAndPaint(strings) {
+  const result = await readState()
+  flags = result.flags
+  stateOk = result.ok
+
+  if (!stateOk) toast(strings.stateError)
+
+  if (whichCurrentPage() === 'actions') paint(strings)
+}
+
+async function save(strings, clearCrash) {
+  busy = true
+
+  try {
+    const result = await writeState(flags, { clearCrash })
+    if (!result.ok) toast(strings.saveError)
+  } finally {
+    busy = false
+  }
 }
 
 export async function loadOnce() {
-  let state = await exec('cat /data/adb/treat_wheel/state')
-  if (state.errno !== 0) {
-    toast('Error getting state of NextWheel!')
-
-    return;
-  }
-
-  state = state.stdout
-
-  state.split('\n').forEach((line) => {
-    if (line.startsWith('ignoring=')) HidingState.isIgnoring = line.split('=')[1] === 'true'
-    if (line.startsWith('disable_prop_spoofing=')) HidingState.isSpoofingProps = line.split('=')[1] === 'true'
-    if (line.startsWith('disable_gsi_hiding=')) HidingState.isHidingGSI = line.split('=')[1] === 'true'
-    if (line.startsWith('disable_zygote_mountinfo_leak_fixing=')) HidingState.isHidingZygoteLeak = line.split('=')[1] === 'true'
-    if (line.startsWith('disable_maps_hiding=')) HidingState.isMapsHiding = line.split('=')[1] === 'true'
-    if (line.startsWith('disable_revanced_mounts_umount=')) HidingState.isRevancedMountsUmount = line.split('=')[1] === 'true'
-    if (line.startsWith('disable_custom_font_loading=')) HidingState.isCustomFontLoading = line.split('=')[1] === 'true'
-    if (line.startsWith('disable_denylist_logic_inversion=')) HidingState.isDenylistLogicInversion = line.split('=')[1] === 'true'
-    if (line.startsWith('disable_module_loading_traces_hiding=')) HidingState.isModuleLoadingTracesHiding = line.split('=')[1] === 'true'
-    if (line.startsWith('disable_frida_traces_hiding=')) HidingState.isFridaTracesHiding = line.split('=')[1] === 'true'
-  })
+  rootImpl = await getRootImpl()
 }
 
 export async function loadOnceView() {
-  const tw_ignore_switch = document.getElementById('tw_ignore_switch')
-  const tw_disable_prop_spoofing_switch = document.getElementById('tw_disable_prop_spoofing_switch')
-  const tw_disable_gsi_hiding_switch = document.getElementById('tw_disable_gsi_hiding_switch')
-  const tw_disable_zygote_mountinfo_leak_fixing_switch = document.getElementById('tw_disable_zygote_mountinfo_leak_fixing_switch')
-  const tw_disable_maps_hiding_switch = document.getElementById('tw_disable_maps_hiding_switch')
-  const tw_disable_revanced_mounts_umount_switch = document.getElementById('tw_disable_revanced_mounts_umount_switch')
-  const tw_disable_custom_font_loading_switch = document.getElementById('tw_disable_custom_font_loading_switch')
-  const tw_disable_denylist_logic_inversion_switch = document.getElementById('tw_disable_denylist_logic_inversion_switch')
-  const tw_disable_module_loading_traces_hiding_switch = document.getElementById('tw_disable_module_loading_traces_hiding_switch')
-  const tw_disable_frida_traces_hiding_switch = document.getElementById('tw_disable_frida_traces_hiding_switch')
+  const strings = await getStrings('actions')
+  if (!strings) return
 
-  if (HidingState.isIgnoring) tw_ignore_switch.checked = true
-  if (HidingState.isSpoofingProps) tw_disable_prop_spoofing_switch.checked = true
-  if (HidingState.isHidingGSI) tw_disable_gsi_hiding_switch.checked = true
-  if (HidingState.isHidingZygoteLeak) tw_disable_zygote_mountinfo_leak_fixing_switch.checked = true
-  if (HidingState.isMapsHiding) tw_disable_maps_hiding_switch.checked = true
-  if (HidingState.isRevancedMountsUmount) tw_disable_revanced_mounts_umount_switch.checked = true
-  if (HidingState.isCustomFontLoading) tw_disable_custom_font_loading_switch.checked = true
-  if (HidingState.isDenylistLogicInversion) tw_disable_denylist_logic_inversion_switch.checked = true
-  if (HidingState.isModuleLoadingTracesHiding) tw_disable_module_loading_traces_hiding_switch.checked = true
-  if (HidingState.isFridaTracesHiding) tw_disable_frida_traces_hiding_switch.checked = true
+  document.getElementById('actions_protections').innerHTML = rowsHTML(strings)
 
-  tw_disable_gsi_hiding_switch.disabled = HidingState.isIgnoring
-  tw_disable_prop_spoofing_switch.disabled = HidingState.isIgnoring
-  tw_disable_zygote_mountinfo_leak_fixing_switch.disabled = HidingState.isIgnoring
-  tw_disable_maps_hiding_switch.disabled = HidingState.isIgnoring
-  tw_disable_revanced_mounts_umount_switch.disabled = HidingState.isIgnoring
-  tw_disable_custom_font_loading_switch.disabled = HidingState.isIgnoring
-  tw_disable_module_loading_traces_hiding_switch.disabled = HidingState.isIgnoring
-  tw_disable_frida_traces_hiding_switch.disabled = HidingState.isIgnoring
-
-  const action_card = document.getElementsByClassName('action_card')
-  const sliders = document.getElementsByClassName('slider')
-
-  for (let i = 1; i < action_card.length; i++) {
-    action_card[i].style.opacity = sliders[i].style.opacity = HidingState.isIgnoring ? 0.5 : 1
-  }
-
-  if (globalThis.rootInfo.impl !== 'Magisk' && HidingState.isDenylistLogicInversion) {
-    tw_disable_denylist_logic_inversion_switch.disabled = true
-    tw_disable_denylist_logic_inversion_switch.parentElement.style.opacity = 0.5
-  } else {
-    tw_disable_denylist_logic_inversion_switch.disabled = HidingState.isIgnoring
-  }
+  const homeStrings = await getStrings('home')
+  if (homeStrings) document.getElementById('actions_tools').innerHTML = toolsHTML(homeStrings)
 }
 
 export async function onceViewAfterUpdate() {
+  const strings = await getStrings('actions')
+  if (!strings) return
 
+  document.getElementById('actions_protections').innerHTML = rowsHTML(strings)
+
+  const homeStrings = await getStrings('home')
+  if (homeStrings) document.getElementById('actions_tools').innerHTML = toolsHTML(homeStrings)
 }
 
 export async function load() {
-  const tw_ignore_switch = document.getElementById('tw_ignore_switch')
-  const tw_disable_prop_spoofing_switch = document.getElementById('tw_disable_prop_spoofing_switch')
-  const tw_disable_gsi_hiding_switch = document.getElementById('tw_disable_gsi_hiding_switch')
-  const tw_disable_zygote_mountinfo_leak_fixing_switch = document.getElementById('tw_disable_zygote_mountinfo_leak_fixing_switch')
-  const tw_disable_maps_hiding_switch = document.getElementById('tw_disable_maps_hiding_switch')
-  const tw_disable_revanced_mounts_umount_switch = document.getElementById('tw_disable_revanced_mounts_umount_switch')
-  const tw_disable_custom_font_loading_switch = document.getElementById('tw_disable_custom_font_loading_switch')
-  const tw_disable_denylist_logic_inversion_switch = document.getElementById('tw_disable_denylist_logic_inversion_switch')
-  const tw_disable_module_loading_traces_hiding_switch = document.getElementById('tw_disable_module_loading_traces_hiding_switch')
-  const tw_disable_frida_traces_hiding_switch = document.getElementById('tw_disable_frida_traces_hiding_switch')
+  const strings = await getStrings('actions')
+  const homeStrings = await getStrings('home')
+  if (!strings || !homeStrings) return
 
-  /* INFO: Changing a protection must not change the overall status. Only clear a
-             "crashed" status, so a stale crash report can be dismissed this way. */
-  async function _resetStatus() {
-    await exec('grep -q crashed /data/adb/treat_wheel/status && rm -f /data/adb/treat_wheel/status; sh /data/adb/modules/treat_wheel/description.sh')
-  }
+  /* INFO: loadOnceView is not awaited by the page loader: build the rows here if needed. */
+  if (!document.getElementById(switchId(ITEMS[0].flag))) document.getElementById('actions_protections').innerHTML = rowsHTML(strings)
+  if (!document.querySelector('#actions_tools [data-tool]')) document.getElementById('actions_tools').innerHTML = toolsHTML(homeStrings)
 
-  function _updateButtonsState() {
-    tw_disable_gsi_hiding_switch.disabled = HidingState.isIgnoring
-    tw_disable_prop_spoofing_switch.disabled = HidingState.isIgnoring
-    tw_disable_zygote_mountinfo_leak_fixing_switch.disabled = HidingState.isIgnoring
-    tw_disable_maps_hiding_switch.disabled = HidingState.isIgnoring
-    tw_disable_revanced_mounts_umount_switch.disabled = HidingState.isIgnoring
-    tw_disable_custom_font_loading_switch.disabled = HidingState.isIgnoring
-    tw_disable_module_loading_traces_hiding_switch.disabled = HidingState.isIgnoring
-    tw_disable_frida_traces_hiding_switch.disabled = HidingState.isIgnoring
+  rootImpl = await getRootImpl()
+  env = await getEnv()
+  paint(strings)
+  readAndPaint(strings)
 
-    const action_card = document.getElementsByClassName('action_card')
-    const sliders = document.getElementsByClassName('slider')
+  utils.addListener(document.getElementById('tw_ignore_switch'), 'change', async (event) => {
+    if (busy) {
+      event.target.checked = flags.ignoring === true
 
-    for (let i = 1; i < action_card.length; i++) {
-      action_card[i].style.opacity = sliders[i].style.opacity = HidingState.isIgnoring ? 0.5 : 1
+      return
     }
 
-    if (globalThis.rootInfo.impl !== 'Magisk' && HidingState.isDenylistLogicInversion) {
-      tw_disable_denylist_logic_inversion_switch.disabled = true
-      tw_disable_denylist_logic_inversion_switch.parentElement.style.opacity = 0.5
-    } else {
-      tw_disable_denylist_logic_inversion_switch.disabled = HidingState.isIgnoring
-    }
-  }
+    haptic()
+    flags.ignoring = event.target.checked
+    paint(strings)
 
-  utils.addListener(tw_ignore_switch, 'click', async () => {
-    HidingState.isIgnoring = !HidingState.isIgnoring
-
-    _updateButtonsState()
-
-    await _writeState(HidingState)
+    await save(strings, false)
   })
 
-  utils.addListener(tw_disable_prop_spoofing_switch, 'click', async () => {
-    HidingState.isSpoofingProps = !HidingState.isSpoofingProps
-    _resetStatus()
+  utils.addListener(document.getElementById('actions_protections'), 'change', async (event) => {
+    const input = event.target.closest('input[role="switch"]')
+    const flag = input?.closest('[data-flag]')?.getAttribute('data-flag')
+    if (!flag) return
 
-    await _writeState(HidingState)
-  })
+    if (busy) {
+      input.checked = flags[flag] !== true
 
-  utils.addListener(tw_disable_gsi_hiding_switch, 'click', async () => {
-    HidingState.isHidingGSI = !HidingState.isHidingGSI
-    _resetStatus()
-
-    await _writeState(HidingState)
-  })
-
-  utils.addListener(tw_disable_zygote_mountinfo_leak_fixing_switch, 'click', async () => {
-    HidingState.isHidingZygoteLeak = !HidingState.isHidingZygoteLeak
-    _resetStatus()
-
-    await _writeState(HidingState)
-  })
-
-  utils.addListener(tw_disable_maps_hiding_switch, 'click', async () => {
-    HidingState.isMapsHiding = !HidingState.isMapsHiding
-    _resetStatus()
-
-    await _writeState(HidingState)
-  })
-
-  utils.addListener(tw_disable_revanced_mounts_umount_switch, 'click', async () => {
-    HidingState.isRevancedMountsUmount = !HidingState.isRevancedMountsUmount
-    _resetStatus()
-
-    await _writeState(HidingState)
-  })
-
-  utils.addListener(tw_disable_custom_font_loading_switch, 'click', async () => {
-    HidingState.isCustomFontLoading = !HidingState.isCustomFontLoading
-    _resetStatus()
-
-    await _writeState(HidingState)
-  })
-
-  utils.addListener(tw_disable_denylist_logic_inversion_switch, 'click', async () => {
-    HidingState.isDenylistLogicInversion = !HidingState.isDenylistLogicInversion
-    _resetStatus()
-
-    /* INFO: Only meant for Magisk */
-    if (globalThis.rootInfo.impl !== 'Magisk') {
-      tw_disable_denylist_logic_inversion_switch.disabled = true
-      tw_disable_denylist_logic_inversion_switch.parentElement.style.opacity = 0.5
+      return
     }
 
-    await _writeState(HidingState)
+    haptic()
+    /* INFO: On = protection enabled = disable flag absent. */
+    flags[flag] = !input.checked
+    paint(strings)
+
+    /* INFO: Changing a protection also clears a stale "crashed" status, as before. */
+    await save(strings, true)
   })
 
-  utils.addListener(tw_disable_module_loading_traces_hiding_switch, 'click', async () => {
-    HidingState.isModuleLoadingTracesHiding = !HidingState.isModuleLoadingTracesHiding
-    _resetStatus()
-
-    await _writeState(HidingState)
-  })
-
-  utils.addListener(tw_disable_frida_traces_hiding_switch, 'click', async () => {
-    HidingState.isFridaTracesHiding = !HidingState.isFridaTracesHiding
-    _resetStatus()
-
-    await _writeState(HidingState)
+  utils.addListener(document.getElementById('actions_tools'), 'click', (event) => {
+    const tool = event.target.closest('[data-tool]')?.getAttribute('data-tool')
+    if (tool) runTool(tool, homeStrings)
   })
 }
+

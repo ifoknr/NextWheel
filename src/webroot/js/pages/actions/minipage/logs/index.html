@@ -1,0 +1,22 @@
+<div class="nw_log_sheet">
+  <span id="logs_live" class="kit-badge"><span id="logs_live_text">{{live}}</span></span>
+
+  <div class="nw_log_toolbar">
+    <div id="logs_levels" class="kit-chips" role="group" aria-label="{{search}}"></div>
+    <div class="nw_log_bar">
+      <label class="kit-search">
+        <span id="logs_search_icon" style="display: contents;"></span>
+        <input id="logs_search" type="search" autocomplete="off" spellcheck="false" placeholder="{{search}}">
+      </label>
+      <button type="button" id="logs_clear" class="kit-iconbtn" aria-label="{{clear}}"></button>
+      <button type="button" id="logs_copy" class="kit-iconbtn" aria-label="{{copy}}"></button>
+    </div>
+  </div>
+
+  <div id="logs_list" class="nw_log_list" dir="ltr" translate="no"></div>
+
+  <div class="nw_log_foot">
+    <button type="button" id="logs_pause" class="kit-btn kit-btn--outline kit-btn--block kit-lift"></button>
+    <button type="button" id="logs_save" class="kit-btn kit-btn--filled kit-btn--block kit-lift" data-kit-eyes="happy"><span>{{save}}</span></button>
+  </div>
+</div>

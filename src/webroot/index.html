@@ -1,105 +1,57 @@
 <!DOCTYPE html>
-<html id="main_html" lang="en" dir="ltr">
+<html id="main_html" lang="en" dir="ltr" class="kit" data-kit-theme="forest" data-kit-mode="light">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-
-    <script>
-      /* INFO: Apply the saved day/night theme before the first paint so there is no flash
-                 of the wrong palette. "system" follows the OS and stays in sync with it. */
-      (function () {
-        var KEY = '/TreatWheel/theme';
-        function pref() { try { return localStorage.getItem(KEY) || 'system' } catch (e) { return 'system' } }
-        function sysDark() { return !window.matchMedia || window.matchMedia('(prefers-color-scheme: dark)').matches }
-        function apply(p) {
-          var dark = p === 'dark' || (p === 'system' && sysDark());
-          if (dark) document.documentElement.removeAttribute('data-theme');
-          else document.documentElement.setAttribute('data-theme', 'light');
-        }
-        apply(pref());
-        if (window.matchMedia) {
-          try {
-            window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () {
-              if (pref() === 'system') apply('system');
-            });
-          } catch (e) {}
-        }
-      })();
-    </script>
-
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark light" />
+    <title>NextWheel</title>
     <link rel="icon" type="image/svg+xml" href="assets/logo.svg">
 
     <link rel="stylesheet" type="text/css" href="https://mui.kernelsu.org/internal/insets.css">
 
-    <link rel="stylesheet" href="fonts/fonts.css">
-    <link rel="stylesheet" href="index.css">
-    <link rel="stylesheet" href="css/index.css">
-    <link rel="stylesheet" href="css/icons.css">
-    <link rel="stylesheet" href="css/mono.css">
+    <!-- INFO: Shared design kit (kit/ is identical in every Next tool), then our own styles. -->
+    <link rel="stylesheet" href="kit/fonts.css">
+    <link rel="stylesheet" href="kit/themes.css">
+    <link rel="stylesheet" href="kit/kit.css">
+    <link rel="stylesheet" href="css/app.css">
 
-    <script src="js/pages/pageLoader.js" type="module"></script>
     <script src="js/preloader.js" type="module"></script>
+    <script src="js/pages/pageLoader.js" type="module"></script>
   </head>
-  <body id="main_body">
-    <!-- INFO: Loading screen -->
-    <div id="loading_screen">
-      <div id="backport_errorh" class="loader"></div>
+  <body id="main_body" class="kit-app">
+    <!-- INFO: Loading screen. If the pages cannot be loaded, it turns into an error with a
+               retry button instead of spinning forever. -->
+    <div id="loading_screen" class="kit-loading">
+      <div class="kit-loader"></div>
     </div>
 
     <div id="minipage_content">
       <!-- INFO: Dynamically replaced -->
     </div>
 
-    <div id="page_content">
+    <div id="page_content" class="kit-content">
       <!-- INFO: Dynamically replaced -->
     </div>
 
-    <!-- INFO: Bottom navbar -->
-    <div id="navbar_support_div">
-      <div id="navbar" class="radios">
-        <div class="navicon_support nav_dimc">
-          <input id="n_home" type="radio" name="navbutton" value="home"/>
-          <label class="radio nav_dimc" for="n_home">
-
-            <div class="navicon_support nav_dimc" style="display: grid; place-items: center;">
-              <div class="navicon_support nav_dimc" style="display: grid; place-items: center; width: 65px;">
-                <div style="grid-area: 1 / 1;" id="ni_home"></div>
-                <div style="grid-area: 1 / 1;" id="nibg_home" class="navicon"></div>
-              </div>
-              <div id="nav_home_title" class="navtitle nav_dimc">Home</div>
-            </div>
-          </label>
-        </div>
-
-        <div class="navicon_support nav_dimc">
-          <input id="n_actions" type="radio" name="navbutton" value="actions"/>
-          <label class="radio nav_dimc" for="n_actions">
-  
-            <div class="navicon_support nav_dimc" style="display: grid; place-items: center;">
-              <div class="navicon_support nav_dimc" style="display: grid; place-items: center; width: 65px;">
-                <div style="grid-area: 1 / 1;" id="ni_actions"></div>
-                <div style="grid-area: 1 / 1;" id="nibg_actions" class="navicon"></div>
-              </div>
-              <div id="nav_actions_title" class="navtitle nav_dimc">Actions</div>
-            </div>
-
-          </label>
-        </div>
-
-        <div class="navicon_support nav_dimc">
-          <input id="n_settings" type="radio" name="navbutton" value="settings"/>
-          <label class="radio nav_dimc" for="n_settings">
-
-            <div class="navicon_support nav_dimc" style="display: grid; place-items: center;">
-              <div class="navicon_support nav_dimc" style="display: grid; place-items: center; width: 65px;">
-                <div style="grid-area: 1 / 1;" id="ni_settings"></div>
-                <div style="grid-area: 1 / 1;" id="nibg_settings" class="navicon"></div>
-              </div>
-              <div id="nav_settings_title" class="navtitle nav_dimc">Settings</div>
-            </div>
-          </label>
-        </div>
+    <!-- INFO: Floating navigation: a capsule at the bottom on phones, a rail on tablets. -->
+    <div class="kit-nav-fade" aria-hidden="true"></div>
+    <nav id="navbar" class="kit-nav kit-float" aria-label="Navigation">
+      <div class="kit-nav-brand"><img data-kit-sticker alt="" width="56" height="56"></div>
+      <div class="kit-nav-items">
+        <span class="kit-nav-ind" aria-hidden="true"></span>
+        <button type="button" id="n_home" class="kit-nav-btn" data-page="home" aria-current="page">
+          <span data-kit-icon="home" data-kit-size="22"></span>
+          <span id="nav_home_title" class="kit-nav-label">Home</span>
+        </button>
+        <button type="button" id="n_actions" class="kit-nav-btn" data-page="actions">
+          <span data-kit-icon="bolt" data-kit-size="22"></span>
+          <span id="nav_actions_title" class="kit-nav-label">Actions</span>
+        </button>
+        <button type="button" id="n_settings" class="kit-nav-btn" data-page="settings">
+          <span data-kit-icon="settings" data-kit-size="22"></span>
+          <span id="nav_settings_title" class="kit-nav-label">Settings</span>
+        </button>
       </div>
-    </div>
+    </nav>
   </body>
 </html>

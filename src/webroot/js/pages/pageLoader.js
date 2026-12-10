@@ -1,7 +1,10 @@
 import { exec, toast } from '../kernelsu.js'
 
 import { loadNavbar, setNavbar, whichCurrentPage } from './navbar.js'
-import { runMainPageTransition, runMiniPageEnter, runMiniPageLeave } from './animator.js'
+import { runMainPageTransition, runMiniPageEnter, runMiniPageLeave, runPageEnter } from './animator.js'
+import { kitIcon } from '../../kit/kit.js'
+import { getModuleProp } from '../nw.js'
+import tool from '../../tool.js'
 
 /* INFO: Prototypes */
 import utils from './utils.js'
@@ -16,7 +19,10 @@ export const allMainPages = [
   'settings'
 ]
 
-export const allMiniPages = []
+/* INFO: Mini pages open as bottom sheets over their parent page. */
+export const allMiniPages = [
+  'mini_actions_logs'
+]
 
 export const allPages = [ ...allMainPages, ...allMiniPages ]
 
@@ -37,14 +43,14 @@ async function loadHTML(pageId) {
     const parentPage = miniPageIdData[1]
     const miniPage = miniPageIdData[2]
     return fetch(`js/pages/${parentPage}/minipage/${miniPage}/index.html`)
-      .then((response) => response.text())
+      .then((response) => response.ok ? response.text() : false)
       .then((data) => {
         return data
       })
       .catch(() => false)
   } else {
     return fetch(`js/pages/${pageId}/index.html`)
-      .then((response) => response.text())
+      .then((response) => response.ok ? response.text() : false)
       .then((data) => {
         return data
       })
@@ -120,14 +126,14 @@ async function getPageScripts(pageId) {
     const parentPage = miniPageIdData[1]
     const miniPage = miniPageIdData[2]
     return fetch(`js/pages/${parentPage}/minipage/${miniPage}/pageScripts`)
-      .then((response) => response.text())
+      .then((response) => response.ok ? response.text() : false)
       .then((data) => {
         return data
       })
       .catch(() => false)
   } else {
     return fetch(`js/pages/${pageId}/pageScripts`)
-      .then((response) => response.text())
+      .then((response) => response.ok ? response.text() : false)
       .then((data) => {
         return data
       })
@@ -141,14 +147,14 @@ async function getPageCSS(pageId) {
     const parentPage = miniPageIdData[1]
     const miniPage = miniPageIdData[2]
     return await fetch(`js/pages/${parentPage}/minipage/${miniPage}/index.css`)
-      .then((response) => response.text())
+      .then((response) => response.ok ? response.text() : false)
       .then((data) => {
         return data
       })
       .catch(() => false)
   } else {
     return fetch(`js/pages/${pageId}/index.css`)
-      .then((response) => response.text())
+      .then((response) => response.ok ? response.text() : false)
       .then((data) => {
         return data
       })
@@ -212,6 +218,20 @@ async function initializePage(pageId, pageSpecificContent, shouldApplyHTMLChange
   }
 
   module.load()
+  fillAppSubtitle(pageSpecificContent)
+}
+
+/* INFO: Page headers show "NextWheel <version>" under the page title. */
+let appSubtitle = tool.name
+const appSubtitleReady = getModuleProp().then((prop) => {
+  if (prop.version) appSubtitle = `${tool.name} ${prop.version.split(' ')[0]}`
+}).catch(() => {})
+
+function fillAppSubtitle(scope) {
+  const fill = () => scope.querySelectorAll('[data-app-sub]').forEach((el) => { el.textContent = appSubtitle })
+
+  fill()
+  appSubtitleReady.then(fill)
 }
 
 function unuseHTML(page, pageId, shouldRemoveListeners = true) {
@@ -249,75 +269,64 @@ function unuseHTML(page, pageId, shouldRemoveListeners = true) {
 }
 
 async function loadPages() {
-  return new Promise((resolve) => {
-    /*
-      INFO: Usually dynamic HTML leads to a lot of visual problems, which
-              can vary from missing CSS for an extremely brief moment to
-              a full page re-rendering. This is why we load all pages at
-              once and then we just switch between them.
-    */
+  /*
+    INFO: Usually dynamic HTML leads to a lot of visual problems, which
+            can vary from missing CSS for an extremely brief moment to
+            a full page re-rendering. This is why we load all pages at
+            once and then we just switch between them.
 
-    let amountLoaded = 0
-    allPages.forEach(async (page) => {
-      const pageHTML = await loadHTML(page)
-      if (pageHTML === false) {
-        toast('Error loading page')
+          A page that cannot be fetched rejects, so the loading screen can offer a
+            retry instead of spinning forever.
+  */
+  const pageContent = document.getElementById('page_content')
+
+  await Promise.all(allPages.map(async (page) => {
+    if (document.getElementById(`${page}_content`)) return
+
+    const [ pageHTML, pageJSScripts, cssData ] = await Promise.all([ loadHTML(page), getPageScripts(page), getPageCSS(page) ])
+    if (pageHTML === false || pageJSScripts === false) throw new Error(`Error loading page ${page}`)
+
+    /* INFO: Load the module first: a page whose script fails is not added half way. */
+    const module = await importPageJS(page)
+
+    const pageSpecificContent = document.createElement('div')
+    pageSpecificContent.id = `${page}_content`
+    pageSpecificContent.innerHTML = pageHTML
+    pageSpecificContent.style.display = 'none'
+    if (isMiniPage(page)) pageSpecificContent.classList.add('page_loader_mini_layer')
+
+    pageContent.appendChild(pageSpecificContent)
+    unuseHTML(pageSpecificContent, page)
+
+    if (cssData && !document.getElementById(`${page}_css`)) {
+      const cssCode = document.createElement('style')
+      cssCode.id = `${page}_css`
+      cssCode.innerHTML = cssData
+      cssCode.media = 'not all'
+
+      head.appendChild(cssCode)
+    }
+
+    pageJSScripts.split('\n').forEach((line) => {
+      if (line.length === 0) return;
+
+      const jsCode = document.createElement('script')
+      jsCode.src = line
+      jsCode.type = 'module'
+      jsCode.id = `${page}_js`
+
+      const first = document.getElementsByTagName('script')[0]
+      if (!first) {
+        head.appendChild(jsCode)
 
         return;
       }
 
-      const pageJSScripts = await getPageScripts(page)
-      if (pageJSScripts === false) {
-        toast(`Error while loading ${page} scripts`)
-
-        return;
-      }
-
-      const pageContent = document.getElementById('page_content')
-      const pageSpecificContent = document.createElement('div')
-      pageSpecificContent.id = `${page}_content`
-      pageSpecificContent.innerHTML = pageHTML
-      pageSpecificContent.style.display = 'none'
-      if (isMiniPage(page)) pageSpecificContent.classList.add('page_loader_mini_layer')
-
-      pageContent.appendChild(pageSpecificContent)
-      unuseHTML(pageSpecificContent, page)
-
-      const cssData = await getPageCSS(page)
-      if (cssData) {
-        const cssCode = document.createElement('style')
-        cssCode.id = `${page}_css`
-        cssCode.innerHTML = cssData
-        cssCode.media = 'not all'
-
-        head.appendChild(cssCode)
-      }
-
-      pageJSScripts.split('\n').forEach((line) => {
-        if (line.length === 0) return;
-
-        const jsCode = document.createElement('script')
-        jsCode.src = line
-        jsCode.type = 'module'
-        jsCode.id = `${page}_js`
-
-        const first = document.getElementsByTagName('script')[0]
-        if (!first) {
-          head.appendChild(jsCode)
-
-          return;
-        }
-
-        first.parentNode.insertBefore(jsCode, first)
-      })
-
-      const pageJS = importPageJS(page)
-      pageJS.then((module) => module.loadOnce())
-
-      amountLoaded++
-      if (amountLoaded === allPages.length) resolve()
+      first.parentNode.insertBefore(jsCode, first)
     })
-  })
+
+    module.loadOnce()
+  }))
 }
 
 function revertHTMLUnuse(page, pageId) {
@@ -404,31 +413,94 @@ export async function loadPage(pageId) {
 
     if (!currentPage) {
       await initializePage(pageId, pageSpecificContent, targetNeedsRevert)
-      pageSpecificContent.style.display = 'block'
+      runPageEnter(pageSpecificContent)
 
       return true
     }
 
     const currentPageContent = document.getElementById(`${currentPage}_content`)
-
     if (!currentIsMiniPage && targetIsMiniPage) {
+      history.pushState(true, '', location.pathname)
+
+      if (!loadedPageView.includes(pageId)) {
+        /* INFO: Mini pages are bottom sheets: handle, title and a close button. */
+        const minipage_header = `
+          <div class="header kit-sheet-head">
+            <div class="kit-sheet-handle"></div>
+            <div class="kit-sheet-bar">
+              <h2 id="minipage_title" class="kit-sheet-title">{{title}}</h2>
+              <span class="kit-sheet-extra"></span>
+              <button type="button" id="minipage_close" class="back_icon kit-iconbtn" aria-label="{{close}}">${kitIcon('x', 18)}</button>
+            </div>
+          </div>
+        `
+        pageSpecificContent.insertAdjacentHTML('afterbegin', minipage_header)
+      }
+
       await initializePage(pageId, pageSpecificContent, targetNeedsRevert)
+
+      const minipage_back_icon = pageSpecificContent.querySelector('.back_icon')
+
+      let isClosing = false
+      async function miniPageCloseListener(isClick) {
+        if (isClosing) return true
+        isClosing = true
+
+        if (isClick) history.back()
+
+        /* INFO: If another page was already requested (navbar/back), it owns the
+                   navbar state now. Resetting it here would trigger an extra
+                   history.back() and close the WebUI. */
+        if (whichCurrentPage() !== pageId) return true
+
+        const parentPage = miniPageRegex.exec(pageId)[1]
+        setNavbar(parentPage)
+
+        await runMiniPageLeave(pageSpecificContent)
+        unuseHTML(pageSpecificContent, pageId, false)
+        document.getElementById(`${pageId}_css`).media = 'not all'
+
+        return true
+      }
+
+      minipage_back_icon.addEventListener('click', () => miniPageCloseListener(true), { once: true })
+      window.onceTrueEvent('popstate', () => miniPageCloseListener(false))
+      /* INFO: Escape closes the sheet like the close button. */
+      window.onceTrueEvent('keydown', (event) => {
+        if (whichCurrentPage() !== pageId) return true
+        if (event.key !== 'Escape' || document.querySelector('.kit-dlg-scrim')) return false
+
+        minipage_back_icon.click()
+
+        return true
+      })
+
       await runMiniPageEnter(pageSpecificContent)
+
       return true
     }
 
     if (currentIsMiniPage) {
+      history.back()
+
       /* INFO: Leaving a mini page always closes its overlay first, then opens the target page. */
       await runMiniPageLeave(currentPageContent)
       unuseHTML(currentPageContent, currentPage)
       document.getElementById(`${currentPage}_css`).media = 'not all'
+
+      const parentPage = miniPageRegex.exec(currentPage)[1]
+      if (parentPage !== pageId && !targetIsMiniPage) {
+        document.getElementById(`${parentPage}_content`).style.display = 'none'
+        unuseHTML(document.getElementById(`${parentPage}_content`), parentPage, false)
+        document.getElementById(`${parentPage}_css`).media = 'not all'
+      }
 
       await initializePage(pageId, pageSpecificContent, targetNeedsRevert)
 
       if (targetIsMiniPage) {
         await runMiniPageEnter(pageSpecificContent)
       } else {
-        pageSpecificContent.style.display = 'block'
+        runPageEnter(pageSpecificContent)
       }
 
       return true
@@ -455,157 +527,128 @@ export async function loadPage(pageId) {
   } finally {
     isPageTransitioning = false
 
-    /* INFO: Only drop the entry this WebUI pushed. On the first load there is none, and going
-             back would leave the WebUI for whatever page came before it. */
-    if (pageId === 'home' && currentPage !== 'home' && history.state === true)
+    /* INFO: The first page load has no history entry of ours to pop. */
+    if (currentPage && pageId === 'home' && currentPage !== 'home')
       history.back()
     else if (pageId !== 'home' && currentPage === 'home')
       history.pushState(true, '', location.pathname)
   }
 }
 
-function getMiniPage(miniPageId) {
-  return fetch(`js/pages/${whichCurrentPage()}/minipages/${miniPageId}.html`)
-    .then((response) => response.text())
-    .then((data) => {
-      return data
-    })
-    .catch(() => false)
-}
-
-export async function loadMiniPage(miniPageId, unloadCb) {
-  const minipage_html = await getMiniPage(miniPageId)
-  if (!minipage_html) {
-    toast('Error loading minipage')
-
-    return;
-  }
-
-  const page_content = document.getElementById('page_content')
-  const navbar = document.getElementById('navbar')
-  const navbar_support_div = document.getElementById('navbar_support_div')
-
-  page_content.style.transition = navbar.style.transition = 'filter 0.3s'
-  page_content.style.filter = navbar.style.filter = 'blur(10px)'
-  /* INFO: Not allow it to interact with the page, just click to close */
-  page_content.style.pointerEvents = navbar_support_div.style.pointerEvents = 'none'
-
-  function cleanup(isClick) {
-    if (utils.isDivOrInsideDiv(event.target, 'minipage_content')) return;
-
-    if (isClick) history.back()
-
-    const minipage_content = document.getElementById('minipage_content')
-    minipage_content.style.animation = 'fade-out 0.2s'
-
-    page_content.style.transition = navbar.style.transition = 'filter 0.2s'
-    page_content.style.filter = navbar.style.filter = null
-    page_content.style.pointerEvents = navbar_support_div.style.pointerEvents = null
-
-    setTimeout(() => {
-      minipage_content.style.cssText = null
-      minipage_content.innerHTML = null
-
-      page_content.style.transition = navbar.style.transition = null
-    }, 200)
-
-    unloadCb()
-
-    return true
-  }
-
-  window.onceTrueEvent('click', (event) => cleanup(true))
-  window.onceTrueEvent('popstate', () => cleanup(false))
-
-
-  /* INFO: Centered in the space above the navbar. Long lists scroll inside the box instead
-             of running off the top of short screens. The frame itself ignores taps, so
-             tapping beside the box still reaches the page and closes the minipage. */
-  const minipage_content = document.getElementById('minipage_content')
-  minipage_content.style.cssText = `
-    position: fixed;
-    inset: calc(16px + var(--window-inset-top, 0px)) 16px 112px 16px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    z-index: 1;
-    background: none;
-    pointer-events: none;
-    animation: fade-in 0.3s;
-  `
-
-  minipage_content.innerHTML = `
-    <div class="dim" style="pointer-events: auto; box-sizing: border-box; padding: 20px; border-radius: 10px; width: min(100%, 520px); max-height: 100%; overflow-y: auto; overscroll-behavior: contain;">
-      <div class="dim" style="border-radius: 10px;">
-        ${minipage_html}
-      </div>
-    </div>
-  `
-
-  history.pushState(true, '', location.pathname)
-}
-
+/* INFO: Re-renders the shown page in the new language. The old listeners are dropped and
+           load() binds fresh ones, so nothing fires twice. */
 export async function reloadPage() {
   const pageId = whichCurrentPage()
 
   const pageSpecificContent = document.getElementById(`${pageId}_content`)
+  utils.removeAllListeners()
+  pageReplacements[pageId] = []
   pageSpecificContent.innerHTML = await solveStrings(await loadHTML(pageId), pageId)
+  if (!sufferedUpdate.includes(pageId)) sufferedUpdate.push(pageId)
 
   const module = await importPageJS(pageId)
-  module.load()
-  /* INFO: When reloading the page, due to the way the HTML is reloaded, the JavaScript
-             listeners are lost, so we need to reapply them to ensure everything works. */
-  utils.reapplyListeners()
+  await module.load()
+  fillAppSubtitle(pageSpecificContent)
 }
 
-export function getStrings(pageId, forceDefault = false) {
-  return fetch(`lang/${forceDefault ? 'en_US' : (localStorage.getItem(`/${moduleName}/language`) || 'en_US')}.json`)
-    .then((response) => response.json())
-    .then((data) => {
-      return {
-        ...data.pages[pageId],
-        ...data.globals,
-        navbar: Object.fromEntries(allPages.map((page) => [page, data.pages[page].title]))
-      }
-    })
-    .catch((err) => {
-       if (!forceDefault) {
-        toast('Error loading strings for the selected language, loading default (en_US) strings.')
-        
-        return getStrings(pageId, true)
-       }
+const langCache = {}
 
-      toast('Error loading default strings!')
-      console.error(`Failed to load default strings for page ${pageId}: `, err)
+function fetchLanguage(langId) {
+  if (!langCache[langId]) {
+    langCache[langId] = fetch(`lang/${langId}.json`)
+      .then((response) => response.json())
+      .catch((err) => {
+        delete langCache[langId]
 
-      return false
-    })
+        throw err
+      })
+  }
+
+  return langCache[langId]
 }
 
-/* INFO: Arabic and other right-to-left languages flip the page direction. Vietnamese, whose
-           tone marks Sora lacks, switches the font to Roboto. */
-function applyLanguageDirection(langId) {
-  document.documentElement.setAttribute('dir', /^(ar|fa|he|ur)_/.test(langId || '') ? 'rtl' : 'ltr')
+/* INFO: Fills every key missing in a translation with the en_US value, so newly
+           added strings never break pages of languages not yet translated. */
+function deepMerge(base, override) {
+  if (typeof base !== 'object' || base === null) return override === undefined ? base : override
+  if (typeof override !== 'object' || override === null) return base
 
-  if (/^vi_/.test(langId || '')) document.documentElement.setAttribute('data-font', 'roboto')
-  else document.documentElement.removeAttribute('data-font')
+  const out = { ...base }
+  for (const key of Object.keys(override)) {
+    out[key] = deepMerge(base[key], override[key])
+  }
+
+  return out
+}
+
+export async function getStrings(pageId, forceDefault = false) {
+  const langId = forceDefault ? 'en_US' : (localStorage.getItem(`/${moduleName}/language`) || 'en_US')
+
+  try {
+    const defaults = await fetchLanguage('en_US')
+    const data = langId === 'en_US' ? defaults : deepMerge(defaults, await fetchLanguage(langId))
+
+    return {
+      ...data.pages[pageId],
+      ...data.globals,
+      navbar: Object.fromEntries(allPages.map((page) => [page, data.pages[page]?.title]))
+    }
+  } catch (err) {
+    if (!forceDefault) {
+      toast('Error loading strings for the selected language, loading default (en_US) strings.')
+
+      return getStrings(pageId, true)
+    }
+
+    toast('Error loading default strings!')
+    console.error(`Failed to load default strings for page ${pageId}: `, err)
+
+    return false
+  }
 }
 
 export function setLanguage(langId) {
   localStorage.setItem(`/${moduleName}/language`, langId)
-  applyLanguageDirection(langId)
 
   sufferedUpdate.length = 0
 }
 
-(async () => {
-  applyLanguageDirection(localStorage.getItem(`/${moduleName}/language`))
+/* INFO: Turns the loading screen into an error with a retry button. The strings are fixed
+           English: the language files may be what failed to load. */
+function showLoadError() {
+  const loading = document.getElementById('loading_screen')
+  if (!loading) return
 
-  await loadPages()
+  loading.style.display = ''
+  loading.innerHTML = `
+    <div class="nw_load_error" role="alert">
+      ${kitIcon('alert', 32)}
+      <b>NextWheel could not load</b>
+      <span>Some files of the WebUI could not be read. Check that the module is installed correctly, then try again.</span>
+      <button type="button" id="load_retry" class="kit-btn kit-btn--filled">${kitIcon('refresh-ccw', 16)}<span>Try again</span></button>
+    </div>
+  `
 
-  loadPage('home')
+  /* INFO: A fresh start re-reads every file, including any module script that failed. */
+  document.getElementById('load_retry').addEventListener('click', () => location.reload(), { once: true })
+}
+
+async function start() {
+  try {
+    await loadPages()
+  } catch (error) {
+    console.error('Failed to load pages:', error)
+    showLoadError()
+
+    return
+  }
+
   loadNavbar()
-})()
+  const shown = await loadPage('home')
+  if (shown === false) showLoadError()
+}
+
+start()
 
 /* INFO: Global error handling to catch any unhandled errors and log them to a file for debugging purposes. */
 window.addEventListener('error', function (event) {
@@ -627,7 +670,7 @@ window.addEventListener('unhandledrejection', function (event) {
 /* INFO: An error message can hold quotes, $ or backticks. Passing it base64-encoded keeps
            the shell from running any of it. */
 function writeErrorLog(text) {
-  exec(`echo '${btoa(unescape(encodeURIComponent(text)))}' | base64 -d > /data/adb/rezygisk/webui_error.log`)
+  exec(`echo '${btoa(unescape(encodeURIComponent(text)))}' | base64 -d > /data/adb/treat_wheel/webui_error.log`)
 }
 
 window.addEventListener('popstate', async () => {

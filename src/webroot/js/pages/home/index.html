@@ -1,59 +1,72 @@
-<!-- INFO: Home page (NextZygisk-style dashboard) -->
-<div id="panel_home" class="panel tw_home">
-  <div class="tw_hdr">
-    <div class="tw_hdr_l">
-      <img class="tw_logo" src="assets/logo.svg" alt="" />
-      <div>
-        <div class="tw_brand"><svg class="wm" viewBox="0 0 5332 1237" style="width:4.310em" role="img" aria-label="NextWheel"><path fill="currentColor" d="M78 1000H200L270 497L514 1006H637L737 300H615L544 801L304 300H176ZM792 770C769 933 828 1012 969 1012C1058 1012 1134 985 1200 927L1139 859C1089 888 1042 901 985 901C922 901 899 861 912 768L920 714L968 767C991 780 1024 789 1048 789C1182 789 1249 722 1268 583C1287 451 1210 378 1062 378C909 378 838 439 816 593ZM933 619 937 592C948 515 980 488 1061 488C1133 488 1158 515 1148 583C1139 649 1104 680 1041 680C1000 680 957 655 933 619ZM1254 1000H1386L1540 781L1632 1000H1754L1615 672L1816 390H1683L1560 565L1485 390H1363L1485 672ZM1896 769C1873 937 1919 1011 2044 1011C2121 1011 2179 986 2240 924L2183 861C2138 893 2104 902 2073 902C2014 902 2001 888 2018 768L2057 491H2238L2252 390H2071L2089 259L1965 279L1949 390H1907L1876 491H1935ZM2347 300 2448 1000H2567L2759 508L2813 1000H2932L3229 300H3108L2903 788L2847 300H2729L2536 788L2468 300ZM3217 1000H3339L3404 536C3439 497 3493 474 3554 474C3609 474 3619 503 3602 623L3549 1000H3661L3717 597C3739 440 3705 378 3588 378C3544 378 3503 387 3470 404L3415 457L3447 225H3326ZM3793 770C3770 933 3829 1012 3970 1012C4059 1012 4135 985 4201 927L4140 859C4090 888 4043 901 3986 901C3923 901 3900 861 3913 768L3921 714L3969 767C3992 780 4025 789 4049 789C4183 789 4250 722 4269 583C4288 451 4211 378 4063 378C3910 378 3839 439 3817 593ZM3934 619 3938 592C3949 515 3981 488 4062 488C4134 488 4159 515 4149 583C4140 649 4105 680 4042 680C4001 680 3958 655 3934 619ZM4316 770C4293 933 4352 1012 4493 1012C4582 1012 4658 985 4724 927L4663 859C4613 888 4566 901 4509 901C4446 901 4423 861 4436 768L4444 714L4492 767C4515 780 4548 789 4572 789C4706 789 4773 722 4792 583C4811 451 4734 378 4586 378C4433 378 4362 439 4340 593ZM4457 619 4461 592C4472 515 4504 488 4585 488C4657 488 4682 515 4672 583C4663 649 4628 680 4565 680C4524 680 4481 655 4457 619ZM4884 769C4861 932 4903 1011 5012 1011C5083 1011 5138 986 5198 924L5141 861C5103 889 5070 902 5041 902C4998 902 4991 875 5006 768L5082 225H4961Z"/></svg></div>
-        <div class="tw_updated" id="tw_updated"></div>
+<div class="kit-page">
+  <header class="kit-header">
+    <div class="kit-brand"><img data-kit-sticker alt="" width="40" height="40"></div>
+    <div class="kit-htext">
+      <h1 class="kit-htitle" translate="no">NextWheel</h1>
+      <div id="home_updated" class="kit-hsub">&nbsp;</div>
+    </div>
+    <div class="kit-hactions">
+      <button type="button" id="home_refresh" class="kit-iconbtn" aria-label="{{refreshNow}}"></button>
+      <button type="button" class="kit-iconbtn" data-kit-mode-toggle aria-label="{{toggleMode}}"></button>
+    </div>
+  </header>
+
+  <main class="kit-main">
+    <!-- INFO: Hero status card with the NextWheel Ghosty sticker -->
+    <section id="home_hero" class="kit-hero kit-rim" data-status="unknown">
+      <div class="kit-hero-top">
+        <div class="kit-hero-text">
+          <h2 id="home_status_title" class="kit-hero-title">&nbsp;</h2>
+          <div id="home_status_sub" class="kit-hero-sub">{{dash.subtitle}}</div>
+          <div id="home_status_chips" class="kit-hero-chips"></div>
+          <!-- INFO: Only shown on wide screens -->
+          <div id="home_hero_stats" class="kit-hero-chips kit-only-wide"></div>
+        </div>
+        <div class="kit-hero-stk"><img data-kit-sticker alt="" width="118" height="118"></div>
       </div>
-    </div>
-    <button type="button" class="tw_refresh" id="tw_refresh" aria-label="Refresh">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 10-2.3 5.7M20 5v5h-5"/></svg>
-    </button>
-  </div>
-
-  <!-- INFO: Status hero: ring + title/subtitle/chips on the left, stat trio on the right -->
-  <div class="tw_hero tw_neutral" id="tw_hero">
-    <div class="tw_hero_main">
-      <div class="tw_ring" id="tw_ring"><div class="tw_ring_ic" id="tw_ring_ic"></div></div>
-      <div class="tw_hbody">
-        <div class="tw_htitle" id="tw_state">{{workingModes.unknown}}</div>
-        <div class="tw_hsub" id="tw_hsub">{{dash.subtitle}}</div>
-        <div class="tw_chips" id="tw_chips"></div>
+      <div class="kit-hero-btns">
+        <button type="button" id="home_protections" class="kit-hbtn kit-hbtn--primary kit-lift" data-kit-eyes="right"><span>{{hero.protections}}</span></button>
+        <button type="button" id="home_logs" class="kit-hbtn kit-lift"><span>{{hero.logs}}</span></button>
       </div>
-    </div>
-    <div class="tw_hstats" id="tw_hstats"></div>
-  </div>
+    </section>
 
-  <!-- INFO: Experimental build warning. CI builds strip " display: none;" to show it. -->
-  <div class="tw_alert warn" id="ci_warning" style="margin-bottom: 11px; display: none;">
-    <div class="tw_alert_ic"><svg viewBox="0 0 24 24"><path d="M12 3l9 16H3zM12 10v4M12 17v.5"/></svg></div>
-    <div class="tw_alert_tx"><div class="tw_alert_d">{{workingModes.ciBuild}}</div></div>
-  </div>
-
-  <!-- INFO: Contextual alert (incompatible modules / crash / zygisk down) -->
-  <div class="tw_alert" id="tw_banner" style="display: none;">
-    <div class="tw_alert_ic" id="tw_banner_ic"></div>
-    <div class="tw_alert_tx"><div class="tw_alert_t" id="tw_banner_t"></div><div class="tw_alert_d" id="tw_banner_d"></div></div>
-  </div>
-
-  <!-- INFO: Two columns on tablets, a single column on phones -->
-  <div class="tw_cols">
-    <div class="tw_col">
-      <div class="tw_sec">{{status.title}}</div>
-      <div class="tw_status_grid" id="tw_status_grid"></div>
-
-      <div class="tw_sec">{{protections.title}} <button type="button" class="tw_link" id="tw_manage">{{protections.manage}}</button></div>
-      <div class="tw_prot_card" id="tw_protections_list"></div>
+    <!-- INFO: The CI build strips the hiding rule of this banner's inline style (see the
+               Makefile) to show it on experimental builds. Keep the style text as it is, and
+               do not use that rule anywhere else in this file. -->
+    <div id="ci_warning" class="kit-banner kit-rim is-warn" role="status" style="margin-bottom: 12px; display: none;">
+      <span data-kit-icon="alert" data-kit-size="20"></span>
+      <span style="flex: 1; min-width: 0;">{{workingModes.ciBuild}}</span>
     </div>
 
-    <div class="tw_col">
-      <div class="tw_sec">{{dash.device}} <button type="button" class="tw_link" id="tw_copy">{{dash.copy}}</button></div>
-      <div class="tw_device" id="tw_device"></div>
+    <div id="home_issues"></div>
 
-      <div class="tw_sec">{{tools.title}}</div>
-      <div class="tw_tools" id="tw_tools"></div>
+    <!-- INFO: One column on phones, two balanced columns on tablets -->
+    <div class="kit-grid">
+      <section class="kit-sec">
+        <h2 class="kit-sec-title">{{status.title}}</h2>
+        <div id="home_status" class="kit-list kit-rim"></div>
+      </section>
+
+      <section class="kit-sec">
+        <div class="kit-sec-head">
+          <h2 class="kit-sec-title">{{protections.title}}</h2>
+          <button type="button" id="home_manage" class="kit-sec-act">{{protections.manage}}</button>
+        </div>
+        <div id="home_protections_list" class="kit-list kit-rim"></div>
+      </section>
+
+      <section class="kit-sec">
+        <div class="kit-sec-head">
+          <h2 class="kit-sec-title">{{dash.device}}</h2>
+          <button type="button" id="home_copy_device" class="kit-sec-act">{{dash.copy}}</button>
+        </div>
+        <div id="home_device" class="kit-kv kit-rim"></div>
+      </section>
+
+      <section class="kit-sec kit-only-wide">
+        <h2 class="kit-sec-title">{{tools.title}}</h2>
+        <div id="home_tools" class="kit-list kit-rim"></div>
+      </section>
     </div>
-  </div>
+  </main>
 </div>
