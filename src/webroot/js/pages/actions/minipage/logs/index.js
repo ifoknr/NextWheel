@@ -1,0 +1,219 @@
+import { whichCurrentPage } from '../../../navbar.js'
+import { getStrings } from '../../../pageLoader.js'
+import utils from '../../../utils.js'
+import { toast } from '../../../../kernelsu.js'
+import { kitIcon } from '../../../../../kit/kit.js'
+import { DATA_DIR, copyText, escapeHTML, haptic, run } from '../../../../nw.js'
+
+const PAGE_ID = 'mini_actions_logs'
+const MAX_LINES = 2000
+/* INFO: The same filter the old "Live logs" file dump used. */
+const LOG_FILTER = "grep -iE 'NextWheel|TreatWheel|ReZygisk|Zygisk'"
+const SAVE_PATH = `${DATA_DIR}/webui_logs.txt`
+const POLL_MS = 2000
+const LEVELS = [ 'V', 'D', 'I', 'W', 'E' ]
+const LOG_REGEX = /^(\d\d-\d\d)\s+(\d\d:\d\d:\d\d)\.\d+\s+(\d+)\s+(\d+)\s+([VDIWEF])\s+(.+?)\s*:\s?(.*)$/
+
+let lines = []
+let lastSignature = ''
+let paused = false
+let minLevel = 'V'
+let query = ''
+let timer = null
+let clearedAt = null
+
+function isActive() {
+  return whichCurrentPage() === PAGE_ID
+}
+
+function parse(raw) {
+  return raw.split('\n').map((line) => {
+    const match = LOG_REGEX.exec(line)
+    if (!match) return null
+
+    return {
+      raw: line,
+      date: match[1],
+      time: match[2],
+      pid: match[3],
+      level: match[5],
+      tag: match[6],
+      msg: match[7]
+    }
+  }).filter(Boolean)
+}
+
+function visibleLines() {
+  const minIndex = LEVELS.indexOf(minLevel)
+  const q = query.trim().toLowerCase()
+
+  return lines.filter((line) => {
+    const levelIndex = line.level === 'F' ? LEVELS.length : LEVELS.indexOf(line.level)
+    if (levelIndex < minIndex) return false
+    if (q && !line.raw.toLowerCase().includes(q)) return false
+
+    return true
+  })
+}
+
+function scrollContainer() {
+  return document.getElementById(`${PAGE_ID}_content`)
+}
+
+function render() {
+  const list = document.getElementById('logs_list')
+  if (!list) return
+
+  const container = scrollContainer()
+  const nearBottom = !container || container.scrollHeight - container.scrollTop - container.clientHeight < 120
+
+  list.innerHTML = visibleLines().map((line) => `
+    <div class="nw_log_line nw_log_${line.level}">
+      <span class="nw_log_lvl">${line.level}</span>
+      <span class="nw_log_time">${escapeHTML(line.time)}</span>
+      <span><span class="nw_log_tag">${escapeHTML(line.tag)}</span> <span class="nw_log_msg">${escapeHTML(line.msg)}</span></span>
+    </div>
+  `).join('')
+
+  if (container && nearBottom) container.scrollTop = container.scrollHeight
+}
+
+async function poll() {
+  const result = await run(`logcat -d -v threadtime -t ${MAX_LINES} 2>/dev/null | ${LOG_FILTER}`)
+  if (!isActive()) return
+
+  let parsed = parse(result.stdout)
+  if (clearedAt) parsed = parsed.filter((line) => `${line.date} ${line.time}` > clearedAt)
+
+  const signature = `${parsed.length}:${parsed.length ? parsed[parsed.length - 1].raw : ''}`
+  if (signature === lastSignature) return
+
+  lastSignature = signature
+  lines = parsed
+  render()
+}
+
+function schedule() {
+  clearTimeout(timer)
+
+  timer = setTimeout(async () => {
+    if (!isActive()) return
+
+    if (!paused && !document.hidden) {
+      try {
+        await poll()
+      } catch (error) {
+        console.error('Log polling failed:', error)
+      }
+    }
+
+    schedule()
+  }, POLL_MS)
+}
+
+function renderLevels(strings) {
+  document.getElementById('logs_levels').innerHTML = LEVELS.map((level) => `
+    <button type="button" class="kit-chip" data-level="${level}" aria-pressed="${level === minLevel}">${level === 'V' ? escapeHTML(strings.all) : `${level}+`}</button>
+  `).join('')
+}
+
+function renderPause(strings) {
+  const pause = document.getElementById('logs_pause')
+  pause.innerHTML = `${kitIcon(paused ? 'play' : 'pause', 16)}<span>${escapeHTML(paused ? strings.resume : strings.pause)}</span>`
+  document.getElementById('logs_live_text').textContent = paused ? strings.paused : strings.live
+  document.getElementById('logs_live').className = `kit-badge ${paused ? 'is-mute' : ''}`
+}
+
+export async function loadOnce() {
+
+}
+
+export async function loadOnceView() {
+
+}
+
+export async function onceViewAfterUpdate() {
+
+}
+
+export async function load() {
+  const strings = await getStrings(PAGE_ID)
+
+  document.getElementById('logs_clear').innerHTML = kitIcon('bin', 18)
+  document.getElementById('logs_copy').innerHTML = kitIcon('copy', 18)
+  document.getElementById('logs_search_icon').innerHTML = kitIcon('search')
+  document.getElementById('logs_list').setAttribute('data-empty', strings.empty)
+
+  renderPause(strings)
+  renderLevels(strings)
+
+  /* INFO: Stick the toolbar right below the mini page header. */
+  const header = scrollContainer()?.querySelector('.header')
+  const toolbar = document.querySelector('.nw_log_toolbar')
+  if (header && toolbar) toolbar.style.top = `${header.offsetHeight}px`
+
+  /* INFO: The live badge sits in the sheet header, next to the title. */
+  const live = document.getElementById('logs_live')
+  const extra = scrollContainer()?.querySelector('.kit-sheet-extra')
+  if (live && extra && live.parentElement !== extra) extra.appendChild(live)
+
+  const search = document.getElementById('logs_search')
+  search.value = query
+
+  /* INFO: Mini pages are not covered by utils.removeAllListeners on close, so
+             remove our previous handlers before binding new ones. */
+  for (const id of [ 'logs_pause', 'logs_clear', 'logs_copy', 'logs_save', 'logs_levels', 'logs_search' ]) {
+    utils.removeAllListeners(document.getElementById(id))
+  }
+
+  utils.addListener(document.getElementById('logs_pause'), 'click', () => {
+    haptic()
+    paused = !paused
+    renderPause(strings)
+  })
+
+  utils.addListener(document.getElementById('logs_clear'), 'click', () => {
+    haptic()
+
+    const last = lines[lines.length - 1]
+    if (last) clearedAt = `${last.date} ${last.time}`
+
+    lines = []
+    lastSignature = ''
+    render()
+  })
+
+  utils.addListener(document.getElementById('logs_copy'), 'click', () => {
+    haptic()
+    copyText(visibleLines().map((line) => line.raw).join('\n'), strings.copied)
+  })
+
+  utils.addListener(document.getElementById('logs_save'), 'click', async () => {
+    haptic()
+
+    /* INFO: Same file as before, in the module data dir. */
+    const result = await run(`logcat -d -t ${MAX_LINES} 2>/dev/null | ${LOG_FILTER} > ${SAVE_PATH} 2>/dev/null; echo done`)
+
+    if (result.ok) toast(strings.saved.replace('{path}', SAVE_PATH))
+    else toast(strings.saveFailed)
+  })
+
+  utils.addListener(document.getElementById('logs_levels'), 'click', (event) => {
+    const level = event.target.closest('[data-level]')?.getAttribute('data-level')
+    if (!level) return
+
+    haptic()
+    minLevel = level
+    renderLevels(strings)
+    render()
+  })
+
+  utils.addListener(search, 'input', () => {
+    query = search.value
+    render()
+  })
+
+  render()
+  await poll()
+  schedule()
+}

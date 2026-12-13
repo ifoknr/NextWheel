@@ -2,6 +2,18 @@
 
 <!-- Each "## vX.Y.Z" section is the release notes and the Telegram post: the Arabic bullets, then a line "**English**" and the same bullets in English. Keep it short (about 760 characters). Commits show IFOKNR only. -->
 
+## v0.0.22
+- شكل جديد (تصميم 8)، نفس الشكل في أدوات NEXT الثلاث: 13 لون هادي بالفاتح والداكن والأسود، خط ثمانية للعربي، قائمة عايمة، وحركة ناعمة. قوستي أبو السيكل في الواجهة.
+- الواجهة تفتح أسرع بكثير: كل قراءات الجهاز صارت مع بعض.
+- مفاتيح الحمايات صارت «شغّال = محمي»، والإعدادات المحفوظة ما تغيّرت. سجل مباشر داخل الواجهة.
+- إصلاحات: سجل الأخطاء في مجلد NextWheel، ومفتاح DenyList ما عاد يقفل نفسه، وصفحة تفشل تعرض «إعادة المحاولة».
+
+**English**
+- New look (design 8), the same across all three NEXT tools: 13 calm colours in light, dark and black, the Thmanyah font for Arabic, a floating nav and smooth motion. Bicycle Ghosty on the home screen.
+- The WebUI opens much faster: every device read now runs at once.
+- Protection switches now read "on = protected"; saved settings are unchanged. Live logs inside the WebUI.
+- Fixes: the error log lives in NextWheel's folder, the DenyList switch no longer locks itself, a failed page shows Retry.
+
 ## v0.0.21
 - تحديثات من Treat Wheel: إصلاح تسرّب ذاكرة في مسارات الأخطاء، وإخفاء أقوى (قراءة maps صارت أخفى، ومعرفة مكان المكتبة بدون قراءة ملفات، وتنظيف بقايا الخصائص).
 - إصلاح منطق إخفاء AH وتحسينه.

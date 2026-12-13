@@ -1,7 +1,64 @@
-import { loadMiniPage, reloadPage, setLanguage } from '../pageLoader.js'
+import { getStrings, reloadPage, setLanguage } from '../pageLoader.js'
 import utils from '../utils.js'
+import { fullScreen } from '../../kernelsu.js'
+import { kitGetMode, kitLanguageSheet, kitSetMode, kitThemePicker } from '../../../kit/kit.js'
+import { escapeHTML, haptic } from '../../nw.js'
 
-import { exec, fullScreen, toast } from '../../kernelsu.js'
+const CONFIG_KEY = '/TreatWheel/webui_config'
+const LANGUAGE_KEY = '/TreatWheel/language'
+
+/* INFO: Every language shipped in lang/. Each file names itself (langName). */
+const LANGUAGES = [ 'ar_EG', 'de_DE', 'en_US', 'es_US', 'pl_PL', 'pt_BR', 'ru_RU', 'tr_TR', 'uk_UA', 'vi_VI', 'zh_CN' ]
+
+let languageNames = null
+function getLanguageNames() {
+  if (!languageNames) {
+    languageNames = Promise.all(LANGUAGES.map((code) => fetch(`lang/${code}.json`)
+      .then((response) => response.json())
+      .then((data) => ({ code, name: data.langName || code }))
+      .catch(() => null)))
+      .then((list) => list.filter(Boolean))
+  }
+
+  return languageNames
+}
+
+function currentLanguage() {
+  return localStorage.getItem(LANGUAGE_KEY) || 'en_US'
+}
+
+function renderMode() {
+  const current = kitGetMode()
+
+  document.querySelectorAll('#nw_mode [data-mode]').forEach((button) => {
+    button.setAttribute('aria-pressed', button.getAttribute('data-mode') === current ? 'true' : 'false')
+  })
+}
+
+async function renderLanguageName() {
+  const el = document.getElementById('nw_lang_name')
+  if (!el) return
+
+  const code = currentLanguage()
+  const found = (await getLanguageNames()).find((lang) => lang.code === code)
+  el.innerHTML = `<bdi>${escapeHTML(found ? found.name : code)}</bdi>`
+}
+
+/* INFO: Right-to-left for Arabic, Persian, Hebrew and Urdu; Roboto for Vietnamese. */
+function applyLanguage(code) {
+  const html = document.getElementById('main_html')
+  html.setAttribute('dir', /^(ar|fa|he|ur)_/.test(code) ? 'rtl' : 'ltr')
+  html.setAttribute('data-font', /^vi_/.test(code) ? 'roboto' : '')
+  html.setAttribute('lang', code.replace('_', '-'))
+}
+
+function readConfig() {
+  try {
+    return JSON.parse(localStorage.getItem(CONFIG_KEY) || '{}')
+  } catch {
+    return {}
+  }
+}
 
 export async function loadOnce() {
 
@@ -16,85 +73,55 @@ export async function onceViewAfterUpdate() {
 }
 
 export async function load() {
-  const WebUIConfig = JSON.parse(localStorage.getItem('/TreatWheel/webui_config') || '{}')
+  const strings = await getStrings('settings')
+  if (!strings) return
 
-  const lang_page_toggle = document.getElementById('lang_page_toggle')
+  /* INFO: Mode (system, light, dark, black) and the 13 color themes, applied at once and
+             remembered. */
+  renderMode()
+  utils.addListener(document.getElementById('nw_mode'), 'click', (event) => {
+    const mode = event.target.closest('[data-mode]')?.getAttribute('data-mode')
+    if (!mode) return
 
-  utils.addListener(lang_page_toggle, 'click', async () => {
-    function setLanguageCb(event) {
-      if (event.target === undefined || !event.target.id.startsWith('language:')) return;
-
-      const language = event.target.id.split(':')[1]
-
-      setLanguage(language)
-      reloadPage()
-
-      return true
-    }
-
-    loadMiniPage('language', () => {
-      utils.removeListener(window, 'click', setLanguageCb)
-    })
-
-    utils.addListener(window, 'click', setLanguageCb)
+    haptic()
+    kitSetMode(mode)
+    renderMode()
   })
 
-  /* INFO: Theme (day/night) selector. The inline script in index.html already applied
-             the saved choice before first paint; here we reflect it and let the user
-             switch live. System mode follows the OS and updates via the matchMedia
-             listener that same inline script installs. */
-  const THEME_KEY = '/TreatWheel/theme'
-  const theme_seg = document.getElementById('tw_theme_seg')
-  if (theme_seg) {
-    const sysDark = () => !window.matchMedia || window.matchMedia('(prefers-color-scheme: dark)').matches
-    const applyTheme = (pref) => {
-      const dark = pref === 'dark' || (pref === 'system' && sysDark())
-      if (dark) document.documentElement.removeAttribute('data-theme')
-      else document.documentElement.setAttribute('data-theme', 'light')
-    }
-    const markTheme = (pref) => theme_seg.querySelectorAll('.tw_seg_btn')
-      .forEach((b) => b.classList.toggle('active', b.getAttribute('data-theme-opt') === pref))
+  /* INFO: The header toggle changes the mode too: keep the segmented control in sync. */
+  utils.addListener(window, 'kit:theme', () => renderMode())
 
-    let themePref = 'system'
-    try { themePref = localStorage.getItem(THEME_KEY) || 'system' } catch (e) {}
-    markTheme(themePref)
+  kitThemePicker(document.getElementById('nw_theme_picker'), strings.colors)
 
-    theme_seg.querySelectorAll('.tw_seg_btn').forEach((btn) => {
-      utils.addListener(btn, 'click', () => {
-        themePref = btn.getAttribute('data-theme-opt')
-        try { localStorage.setItem(THEME_KEY, themePref) } catch (e) {}
-        applyTheme(themePref)
-        markTheme(themePref)
-      })
+  renderLanguageName()
+  utils.addListener(document.getElementById('lang_page_toggle'), 'click', async () => {
+    haptic()
+
+    const languageStrings = await getStrings('mini_settings_language')
+    const code = await kitLanguageSheet({
+      title: languageStrings?.title || strings.language.title,
+      closeLabel: strings.close,
+      languages: await getLanguageNames(),
+      current: currentLanguage()
     })
-  }
+    if (!code || code === currentLanguage()) return
 
-  const tw_webui_fullscreen_switch = document.getElementById('tw_webui_fullscreen_switch')
-  /* INFO: The saved setting decides, in both directions */
-  tw_webui_fullscreen_switch.checked = !!WebUIConfig.disableFullscreen
-
-  utils.addListener(tw_webui_fullscreen_switch, 'click', () => {
-    /* INFO: This is swapped, as it meant to disable the fullscreen */
-    WebUIConfig.disableFullscreen = !WebUIConfig.disableFullscreen
-    localStorage.setItem('/TreatWheel/webui_config', JSON.stringify(WebUIConfig))
-
-    fullScreen(!WebUIConfig.disableFullscreen)
+    setLanguage(code)
+    applyLanguage(code)
+    reloadPage()
   })
 
-  /* INFO: The WebView can't follow external links itself, so ask Android to open
-             the developer's page in the browser. URLs come from our own HTML. */
-  document.querySelectorAll('[credit-link]').forEach((credit) => {
-    utils.addListener(credit, 'click', async () => {
-      const url = credit.getAttribute('credit-link')
+  const config = readConfig()
+  const fullscreenSwitch = document.getElementById('tw_webui_fullscreen_switch')
+  /* INFO: The switch disables fullscreen; the saved setting decides, in both directions. */
+  fullscreenSwitch.checked = !!config.disableFullscreen
 
-      if (typeof ksu === 'undefined') {
-        window.open(url, '_blank')
+  utils.addListener(fullscreenSwitch, 'change', () => {
+    haptic()
 
-        return;
-      }
+    const next = { ...readConfig(), disableFullscreen: fullscreenSwitch.checked }
+    localStorage.setItem(CONFIG_KEY, JSON.stringify(next))
 
-      const result = await exec(`am start -a android.intent.action.VIEW -d '${url}'`)
-      if (result.errno !== 0) toast(url)
-    })
+    fullScreen(!next.disableFullscreen)
   })
 }

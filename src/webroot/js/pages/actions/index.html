@@ -1,171 +1,55 @@
-<!-- INFO: Action page -->
+<div class="kit-page">
+  <header class="kit-header">
+    <div class="kit-brand"><img data-kit-sticker alt="" width="40" height="40"></div>
+    <div class="kit-htext">
+      <h1 class="kit-htitle">{{title}}</h1>
+      <div class="kit-hsub" data-app-sub translate="no">&nbsp;</div>
+    </div>
+    <div class="kit-hactions">
+      <button type="button" class="kit-iconbtn" data-kit-mode-toggle aria-label="{{toggleMode}}"></button>
+    </div>
+  </header>
 
-<div id="panel_home" class="panel tw_list">
-  <div class="header">NextWheel: {{title}}</div>
-  <div style="padding: 10px 0px;"></div>
-
-  <div class="small_card dimc" style="margin-bottom: 10px;">
-    <div class="action_card">
-      <div class="dimc content action_card_title normal_title">
-        {{ignoreMode.title}}
-      </div>
-      <div class="dimc desc action_card_description">
-        {{ignoreMode.description}}
-      </div>
+  <main class="kit-main">
+    <div id="actions_state_error" class="kit-banner kit-rim" role="alert" hidden>
+      <span data-kit-icon="circle-x" data-kit-size="20"></span>
+      <span style="flex: 1; min-width: 0;">{{stateError}}</span>
     </div>
 
-    <label class="switch dimc">
-      <input id="tw_ignore_switch" type="checkbox">
-      <span class="slider"></span>
-    </label>
-  </div>
+    <!-- INFO: One column on phones, two balanced columns on tablets -->
+    <div class="kit-grid">
+      <!-- INFO: Ignore mode pauses every protection -->
+      <section class="kit-sec">
+        <h2 class="kit-sec-title">{{sections.mode}}</h2>
+        <div class="kit-list kit-rim">
+          <label class="kit-row">
+            <span id="actions_ignore_icon" class="kit-ibox is-mute" data-kit-icon="pause"></span>
+            <span class="kit-row-body">
+              <span class="kit-row-title">{{ignoreMode.title}}</span>
+              <span class="kit-row-desc">{{ignoreMode.description}}</span>
+            </span>
+            <span class="kit-switch">
+              <input id="tw_ignore_switch" type="checkbox" role="switch">
+              <span class="kit-switch-track"><span class="kit-switch-thumb" data-kit-icon="check" data-kit-size="12"></span></span>
+            </span>
+          </label>
+        </div>
+      </section>
 
-  <div class="small_card dimc" style="margin-bottom: 10px;">
-    <div class="action_card">
-      <div class="dimc content action_card_title_with_flag">
-        <span class="flag_content futile_flag">{{flags.futile}}</span>
-        <span class="dimc normal_title toggle_title">{{propSpoofing.title}}</span>
-      </div>
-      <div class="dimc desc action_card_description">
-        {{propSpoofing.description}}
-      </div>
+      <!-- INFO: On = the protection is enabled (its disable_* flag is absent) -->
+      <section class="kit-sec">
+        <h2 class="kit-sec-title">{{sections.protections}}</h2>
+        <div id="actions_ignoring" class="kit-banner kit-rim is-warn" role="status" hidden>
+          <span data-kit-icon="pause" data-kit-size="20"></span>
+          <span style="flex: 1; min-width: 0;">{{ignoringBanner}}</span>
+        </div>
+        <div id="actions_protections" class="kit-list kit-rim"></div>
+      </section>
+
+      <section class="kit-sec">
+        <h2 class="kit-sec-title">{{sections.tools}}</h2>
+        <div id="actions_tools" class="kit-list kit-rim"></div>
+      </section>
     </div>
-
-    <label class="switch dimc">
-      <input id="tw_disable_prop_spoofing_switch" type="checkbox">
-      <span class="slider"></span>
-    </label>
-  </div>
-
-  <div class="small_card dimc" style="margin-bottom: 10px;">
-    <div class="action_card">
-      <div class="dimc content action_card_title_with_flag">
-        <span class="flag_content futile_flag">{{flags.futile}}</span>
-        <span class="dimc normal_title toggle_title">{{gsiTraceHiding.title}}</span>
-      </div>
-      <div class="dimc desc action_card_description">
-        {{gsiTraceHiding.description}}
-      </div>
-    </div>
-
-    <label class="switch dimc">
-      <input id="tw_disable_gsi_hiding_switch" type="checkbox">
-      <span class="slider"></span>
-    </label>
-  </div>
-
-  <div class="small_card dimc" style="margin-bottom: 10px;">
-    <div class="action_card">
-      <div class="dimc content action_card_title normal_title">
-        {{zygoteMountInfoLeakFixing.title}}
-      </div>
-      <div class="dimc desc action_card_description">
-        {{zygoteMountInfoLeakFixing.description}}
-      </div>
-    </div>
-
-    <label class="switch dimc">
-      <input id="tw_disable_zygote_mountinfo_leak_fixing_switch" type="checkbox">
-      <span class="slider"></span>
-    </label>
-  </div>
-
-  <div class="small_card dimc" style="margin-bottom: 10px;">
-    <div class="action_card">
-      <div class="dimc content action_card_title_with_flag">
-        <span class="flag_content futile_flag">{{flags.futile}}</span>
-        <span class="dimc normal_title toggle_title">{{mapsHiding.title}}</span>
-      </div>
-      <div class="dimc desc action_card_description">
-        {{mapsHiding.description}}
-      </div>
-    </div>
-
-    <label class="switch dimc">
-      <input id="tw_disable_maps_hiding_switch" type="checkbox">
-      <span class="slider"></span>
-    </label>
-  </div>
-
-  <div class="small_card dimc" style="margin-bottom: 10px;">
-    <div class="action_card">
-      <div class="dimc content action_card_title normal_title">
-        {{ReVancedModuleMountsHiding.title}}
-      </div>
-      <div class="dimc desc action_card_description">
-        {{ReVancedModuleMountsHiding.description}}
-      </div>
-    </div>
-
-    <label class="switch dimc">
-      <input id="tw_disable_revanced_mounts_umount_switch" type="checkbox">
-      <span class="slider"></span>
-    </label>
-  </div>
-
-  <div class="small_card dimc" style="margin-bottom: 10px;">
-    <div class="action_card">
-      <div class="dimc content action_card_title normal_title">
-        {{customFontLoading.title}}
-      </div>
-      <div class="dimc desc action_card_description">
-        {{customFontLoading.description}}
-      </div>
-    </div>
-
-    <label class="switch dimc">
-      <input id="tw_disable_custom_font_loading_switch" type="checkbox">
-      <span class="slider"></span>
-    </label>
-  </div>
-
-
-  <div class="small_card dimc" style="margin-bottom: 10px;">
-    <div class="action_card">
-      <div class="dimc content action_card_title normal_title">
-        {{denylistLogicInversion.title}}
-      </div>
-      <div class="dimc desc action_card_description">
-        {{denylistLogicInversion.description}}
-      </div>
-    </div>
-
-    <label class="switch dimc">
-      <input id="tw_disable_denylist_logic_inversion_switch" type="checkbox">
-      <span class="slider"></span>
-    </label>
-  </div>
-
-  <div class="small_card dimc" style="margin-bottom: 10px;">
-    <div class="action_card">
-      <div class="dimc content action_card_title normal_title">
-        {{moduleLoadingTracesHiding.title}}
-      </div>
-      <div class="dimc desc action_card_description">
-        {{moduleLoadingTracesHiding.description}}
-      </div>
-    </div>
-
-    <label class="switch dimc">
-      <input id="tw_disable_module_loading_traces_hiding_switch" type="checkbox">
-      <span class="slider"></span>
-    </label>
-  </div>
-
-  <div class="small_card dimc" style="margin-bottom: 10px;">
-    <div class="action_card">
-      <div class="dimc content action_card_title_with_flag">
-        <span class="flag_content experiment_flag">{{flags.experimental}}</span>
-        <span class="dimc normal_title toggle_title">{{fridaTracesHiding.title}}</span>
-      </div>
-      <div class="dimc desc action_card_description">
-        {{fridaTracesHiding.description}}
-      </div>
-    </div>
-
-    <label class="switch dimc">
-      <input id="tw_disable_frida_traces_hiding_switch" type="checkbox">
-      <span class="slider"></span>
-    </label>
-  </div>
+  </main>
 </div>

@@ -1,0 +1,25 @@
+/* INFO: NextWheel only styles. Everything shared (layout, components, motion, themes)
+           lives in kit/, which is identical across the Next tools. */
+
+#page_content > div:not(.page_loader_mini_layer) {
+  height: 100%;
+}
+
+#minipage_content:empty {
+  display: none;
+}
+
+/* INFO: Shown in place of the spinner when the pages could not be loaded. */
+.nw_load_error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  max-width: 320px;
+  padding: 24px;
+  text-align: center;
+  color: var(--k-on);
+}
+
+.nw_load_error b { font-size: 17px; line-height: 24px; }
+.nw_load_error span { color: var(--k-onv); font-size: 14px; line-height: 20px; }
