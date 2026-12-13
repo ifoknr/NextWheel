@@ -421,9 +421,14 @@ int do_custom_font_loading(struct api_table *api_table, JNIEnv *tw_env) {
     LOGI("CFL: Found font cfd: %d", fonts_fds[i]);
   }
 
+  /* INFO: Typeface.nativeWarmUpCache is a private API, so a newer Android can rename
+             or drop it. Every lookup clears the Java exception it leaves behind and
+             skips the feature, so the app starts normally without it. */
   jclass font_class = (*tw_env)->FindClass(tw_env, "android/graphics/Typeface");
   if (font_class == NULL) {
     LOGE("CFL: Failed to find Typeface class");
+
+    (*tw_env)->ExceptionClear(tw_env);
 
     for (size_t j = 0; j < fonts_length; j++) {
       if (fonts_fds[j] == 0) continue;
@@ -457,7 +462,17 @@ int do_custom_font_loading(struct api_table *api_table, JNIEnv *tw_env) {
     char tmp_file_path[PATH_MAX];
     snprintf(tmp_file_path, sizeof(tmp_file_path), "/proc/self/fd/%d", fonts_fds[i]);
 
-    (*tw_env)->CallStaticVoidMethod(tw_env, font_class, native_warm_up_cache, (*tw_env)->NewStringUTF(tw_env, tmp_file_path));
+    jstring font_path = (*tw_env)->NewStringUTF(tw_env, tmp_file_path);
+    if (font_path == NULL) {
+      LOGE("CFL: Failed to create font path string");
+
+      (*tw_env)->ExceptionClear(tw_env);
+
+      goto cleanup;
+    }
+
+    (*tw_env)->CallStaticVoidMethod(tw_env, font_class, native_warm_up_cache, font_path);
+    (*tw_env)->DeleteLocalRef(tw_env, font_path);
 
     if ((*tw_env)->ExceptionCheck(tw_env)) {
       LOGE("CFL: Exception occurred while calling nativeWarmUpCache");
@@ -473,6 +488,8 @@ int do_custom_font_loading(struct api_table *api_table, JNIEnv *tw_env) {
 
     cleanup:
       for (size_t j = 0; j < fonts_length; j++) {
+        if (fonts_fds[j] == 0) continue;
+
         close(fonts_fds[j]);
       }
       free(fonts_fds);
