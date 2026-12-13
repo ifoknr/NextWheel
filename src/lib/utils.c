@@ -80,7 +80,12 @@ struct maps *parse_maps(const char *filename) {
   while (true) {
     size_t needed = sizeof(struct maps) + (lines + 1) * sizeof(struct map) + used + 1;
     if (needed > capacity) {
-      char *grown = (char *)mremap(region, capacity, needed, MREMAP_MAYMOVE);
+      /* INFO: Grow geometrically, as parse_mountinfo does, so a large maps file
+                 takes few mremap calls instead of one per short read. */
+      size_t new_capacity = capacity * 2;
+      if (new_capacity < needed) new_capacity = needed;
+
+      char *grown = (char *)mremap(region, capacity, new_capacity, MREMAP_MAYMOVE);
       if (grown == MAP_FAILED) {
         PLOGE("Grow %s", filename);
 
@@ -88,7 +93,7 @@ struct maps *parse_maps(const char *filename) {
       }
 
       region = grown;
-      capacity = needed;
+      capacity = new_capacity;
     }
 
     ssize_t length = read_loop(fd, region + sizeof(struct maps) + used, capacity - sizeof(struct maps) - used - 1);
