@@ -28,10 +28,27 @@ A fork of Treat Wheel by [ThePedroo](https://github.com/ThePedroo), the general 
 - C99
 - Traceless
 - Low complexity
-- Live dashboard that shows when hiding is working, when it crashed, and when Zygisk stopped
 - Works with NextZygisk as well as ReZygisk
 - Shows NextSUSFS when it is installed
-- WebUI in 11 languages, including Arabic, for phones and tablets
+
+### Dashboard
+
+- **Home**: whether hiding is working, when it crashed, and when Zygisk stopped, with every protection at a glance and your device details.
+- **Actions**: one switch per protection (on means protected), ignore mode, an in-app live log viewer, diagnostics export, the denylist and soft reboot.
+- **Settings**: mode (Light, Dark, Black or System), 13 colour themes and 11 languages, including Arabic, for phones and tablets.
+
+### One look across the NEXT tools
+
+NextWheel, [NextZygisk](https://github.com/ifoknr/NexTZygisk) and [NextSUSFS](https://github.com/ifoknr/NextSUSFS) share the same design:
+
+- **13 calm colour themes**: eight taken from photo palettes and five soft ones, each in light, dark and black.
+- **Thmanyah Sans** for Arabic and **Inter** for Latin, bundled offline.
+- **A floating bottom bar** on phones and a compact side rail on tablets, with smooth, quiet motion (simple fades if you reduce motion).
+- **Ghosty on a bicycle** on the home screen, over a faint sticker pattern and a light paper grain.
+- **Opens fast**: every device read runs at the same time.
+- **Arabic done right**: paths, versions and names keep their order inside Arabic text.
+
+<p align="center"><img src="docs/screenshots.png" alt="NextWheel WebUI" width="100%"></p>
 
 ## Requirements
 
@@ -90,6 +107,8 @@ Which will allow NextWheel to enumerate the amount of ReVanced/Morphe modules --
 </table>
 
 NextWheel is built on the work of the Treat Wheel developers and [The PerformanC Organization](https://github.com/PerformanC).
+
+- **Design**: [Thmanyah Sans](https://thmanyah.com) (Arabic), [Inter](https://rsms.me/inter/) (Latin, SIL OFL), [Keyline](https://github.com/ifoknr/library-UI) icons (MIT), and the Ghosty stickers by IFOKNR.
 
 ## License
 

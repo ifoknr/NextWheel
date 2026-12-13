@@ -42,6 +42,14 @@ function badgeValue(value) {
   return { dir: '', html: `<bdi>${escapeHTML(value)}</bdi>` }
 }
 
+/* INFO: A description with no Arabic or Hebrew letters in it ("64-bit", a version) is
+           isolated, or an RTL page shows it reordered as "bit-64". */
+function hintHTML(hint) {
+  const text = escapeHTML(hint)
+
+  return /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/.test(String(hint)) ? text : `<bdi>${text}</bdi>`
+}
+
 /* INFO: One list row: icon box, title, description and a status badge. */
 function tile({ label, value, hint, tone, iconName }) {
   const iconTone = tone === 'err' ? 'is-err' : (tone === 'ok' || tone === 'warn') ? '' : 'is-mute'
@@ -51,7 +59,7 @@ function tile({ label, value, hint, tone, iconName }) {
       <span class="kit-ibox ${iconTone}">${iconName ? kitIcon(iconName) : ''}</span>
       <span class="kit-row-body">
         <span class="kit-row-title">${escapeHTML(label)}</span>
-        ${hint ? `<span class="kit-row-desc">${escapeHTML(hint)}</span>` : ''}
+        ${hint ? `<span class="kit-row-desc">${hintHTML(hint)}</span>` : ''}
       </span>
       ${value ? `<span class="kit-badge ${TONE_CLASS[tone || '']}"${badgeValue(value).dir}>${badgeValue(value).html}</span>` : ''}
     </div>
