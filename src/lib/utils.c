@@ -1,3 +1,5 @@
+#include <stdio.h>
+#include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
 #include <fcntl.h>
@@ -682,6 +684,51 @@ read_func(uint32_t)
 
 write_func(uint8_t)
 read_func(uint8_t)
+
+/* INFO: Shared by the zygisk library and the treat-wheel tool, so both read the
+           state file the same way. Keys without "=true" stay false. */
+int parse_module_state(const char *path, struct module_state *state) {
+  FILE *fp = fopen(path, "r");
+  if (!fp) {
+    PLOGE("Open state file");
+
+    return -1;
+  }
+
+  memset(state, 0, sizeof(*state));
+
+  static const struct { const char *key; size_t off; } fields[] = {
+    { "ignoring",                             offsetof(struct module_state, is_ignoring) },
+    { "disable_prop_spoofing",                offsetof(struct module_state, disable_prop_spoofing) },
+    { "disable_gsi_hiding",                   offsetof(struct module_state, disable_gsi_hiding) },
+    { "disable_zygote_mountinfo_leak_fixing", offsetof(struct module_state, disable_zygote_mountinfo_leak_fixing) },
+    { "disable_maps_hiding",                  offsetof(struct module_state, disable_maps_hiding) },
+    { "disable_revanced_mounts_umount",       offsetof(struct module_state, disable_revanced_mounts_umount) },
+    { "disable_custom_font_loading",          offsetof(struct module_state, disable_custom_font_loading) },
+    { "disable_denylist_logic_inversion",     offsetof(struct module_state, disable_denylist_logic_inversion) },
+    { "disable_module_loading_traces_hiding", offsetof(struct module_state, disable_module_loading_traces_hiding) },
+    { "disable_frida_traces_hiding",          offsetof(struct module_state, disable_frida_traces_hiding) }
+  };
+
+  char line[128];
+  while (fgets(line, sizeof(line), fp)) {
+    for (size_t i = 0; i < sizeof(fields) / sizeof(fields[0]); i++) {
+      size_t key_len = strlen(fields[i].key);
+      if (strncmp(line, fields[i].key, key_len) != 0 || line[key_len] != '=') continue;
+
+      bool value = strncmp(line + key_len + 1, "true", strlen("true")) == 0;
+      *(bool *)((char *)state + fields[i].off) = value;
+
+      LOGI("Found %s state: %d", fields[i].key, value);
+
+      break;
+    }
+  }
+
+  fclose(fp);
+
+  return 0;
+}
 
 time_t mono_sec_now(void) {
   struct timespec ts;

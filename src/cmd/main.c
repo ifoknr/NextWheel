@@ -15,61 +15,8 @@
 #include "api/system_properties.h"
 
 int main(void) {
-  FILE *fp = fopen("/data/adb/treat_wheel/state", "r");
-  if (!fp) {
-    PLOGE("Open state file");
-
-    return 1;
-  }
-
-  struct module_state state = { 0 };
-
-  char line[128];
-  while (fgets(line, sizeof(line), fp)) {
-    if (str_starts_with(line, "ignoring=")) {
-      state.is_ignoring = strncmp(line + strlen("ignoring="), "true", strlen("true")) == 0;
-
-      LOGI("Found ignoring state: %d", state.is_ignoring);
-    } else if (str_starts_with(line, "disable_prop_spoofing=")) {
-      state.disable_prop_spoofing = strncmp(line + strlen("disable_prop_spoofing="), "true", strlen("true")) == 0;
-
-      LOGI("Found disable_prop_spoofing state: %d", state.disable_prop_spoofing);
-    } else if (str_starts_with(line, "disable_gsi_hiding=")) {
-      state.disable_gsi_hiding = strncmp(line + strlen("disable_gsi_hiding="), "true", strlen("true")) == 0;
-
-      LOGI("Found disable_gsi_hiding state: %d", state.disable_gsi_hiding);
-    } else if (str_starts_with(line, "disable_zygote_mountinfo_leak_fixing=")) {
-      state.disable_zygote_mountinfo_leak_fixing = strncmp(line + strlen("disable_zygote_mountinfo_leak_fixing="), "true", strlen("true")) == 0;
-
-      LOGI("Found disable_zygote_mountinfo_leak_fixing state: %d", state.disable_zygote_mountinfo_leak_fixing);
-    } else if (str_starts_with(line, "disable_maps_hiding=")) {
-      state.disable_maps_hiding = strncmp(line + strlen("disable_maps_hiding="), "true", strlen("true")) == 0;
-
-      LOGI("Found disable_maps_hiding state: %d", state.disable_maps_hiding);
-    } else if (str_starts_with(line, "disable_revanced_mounts_umount=")) {
-      state.disable_revanced_mounts_umount = strncmp(line + strlen("disable_revanced_mounts_umount="), "true", strlen("true")) == 0;
-
-      LOGI("Found disable_revanced_mounts_umount state: %d", state.disable_revanced_mounts_umount);
-    } else if (str_starts_with(line, "disable_custom_font_loading=")) {
-      state.disable_custom_font_loading = strncmp(line + strlen("disable_custom_font_loading="), "true", strlen("true")) == 0;
-
-      LOGI("Found disable_custom_font_loading state: %d", state.disable_custom_font_loading);
-    } else if (str_starts_with(line, "disable_denylist_logic_inversion=")) {
-      state.disable_denylist_logic_inversion = strncmp(line + strlen("disable_denylist_logic_inversion="), "true", strlen("true")) == 0;
-
-      LOGI("Found disable_denylist_logic_inversion state: %d", state.disable_denylist_logic_inversion);
-    } else if (str_starts_with(line, "disable_module_loading_traces_hiding=")) {
-      state.disable_module_loading_traces_hiding = strncmp(line + strlen("disable_module_loading_traces_hiding="), "true", strlen("true")) == 0;
-
-      LOGI("Found disable_module_loading_traces_hiding state: %d", state.disable_module_loading_traces_hiding);
-    } else if (str_starts_with(line, "disable_frida_traces_hiding=")) {
-      state.disable_frida_traces_hiding = strncmp(line + strlen("disable_frida_traces_hiding="), "true", strlen("true")) == 0;
-
-      LOGI("Found disable_frida_traces_hiding state: %d", state.disable_frida_traces_hiding);
-    }
-  }
-
-  fclose(fp);
+  struct module_state state;
+  if (parse_module_state(TW_STATE_PATH, &state) == -1) return 1;
 
   if (state.is_ignoring) {
     LOGI("Module is set to be ignoring, skipping prop spoofing.");

@@ -90,6 +90,8 @@ struct module_state {
   bool disable_frida_traces_hiding;
 };
 
+#define TW_STATE_PATH "/data/adb/treat_wheel/state"
+
 struct tw_mem_info {
   uintptr_t start;
   size_t size;
@@ -133,6 +135,8 @@ read_func_def(uint32_t);
 
 write_func_def(uint8_t);
 read_func_def(uint8_t);
+
+int parse_module_state(const char *path, struct module_state *state);
 
 time_t mono_sec_now(void);
 
