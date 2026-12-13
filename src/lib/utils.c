@@ -170,6 +170,14 @@ void free_maps(struct maps *maps) {
   munmap(maps, maps->region_size);
 }
 
+/* INFO: Closing the read end first makes a child still writing fail and end,
+           so the wait cannot hang, and waiting leaves no zombie behind. */
+static void reap_mountinfo_child(int read_fd, pid_t pid) {
+  close(read_fd);
+
+  waitpid(pid, NULL, 0);
+}
+
 struct mountsinfo *parse_mountinfo(const char *filename) {
   int sockets[2];
   if (socketpair(AF_UNIX, SOCK_STREAM, 0, sockets) == -1) {
@@ -192,11 +200,17 @@ struct mountsinfo *parse_mountinfo(const char *filename) {
   }
 
   if (new_pid == 0) {
+    /* INFO: The read end is the parent's. Holding it here would keep writes from
+               failing if the parent stops reading, and the child would never end. */
+    close(read_fd);
+
     FILE *fp = fopen(filename, "r");
     if (!fp) {
       LOGE("Open %s failed with %d: %s", filename, errno, strerror(errno));
 
-      return NULL;
+      /* INFO: This is the child: returning would run the caller's code in a second
+                 process, so it has to end here. */
+      _exit(1);
     }
 
     char line[4096 * 2];
@@ -231,10 +245,7 @@ struct mountsinfo *parse_mountinfo(const char *filename) {
                                                                     \
         fclose(fp);                                                 \
                                                                     \
-        close(write_fd);                                            \
-        close(read_fd);                                             \
-                                                                    \
-        return NULL;                                                \
+        _exit(1);                                                   \
       }
 
       #define WRITE_STRING_AND_ASSURE(var, len)                                                  \
@@ -244,10 +255,7 @@ struct mountsinfo *parse_mountinfo(const char *filename) {
                                                                                                  \
           fclose(fp);                                                                            \
                                                                                                  \
-          close(write_fd);                                                                       \
-          close(read_fd);                                                                        \
-                                                                                                 \
-          return NULL;                                                                           \
+          _exit(1);                                                                              \
         }                                                                                        \
                                                                                                  \
         if (var ## _len != 0) {                                                                  \
@@ -256,10 +264,7 @@ struct mountsinfo *parse_mountinfo(const char *filename) {
                                                                                                  \
             fclose(fp);                                                                          \
                                                                                                  \
-            close(write_fd);                                                                     \
-            close(read_fd);                                                                      \
-                                                                                                 \
-            return NULL;                                                                         \
+            _exit(1);                                                                            \
           }                                                                                      \
         }
 
@@ -285,10 +290,7 @@ struct mountsinfo *parse_mountinfo(const char *filename) {
 
         fclose(fp);
 
-        close(write_fd);
-        close(read_fd);
-
-        return NULL;
+        _exit(1);
       }
 
       WRITE_AND_ASSURE(id);
@@ -321,12 +323,15 @@ struct mountsinfo *parse_mountinfo(const char *filename) {
     _exit(0);
   }
 
+  /* INFO: Only the child writes. Without its end closed here, a child that ends early
+             would leave the reads below waiting forever instead of seeing EOF. */
+  close(write_fd);
+
   struct mountsinfo *mounts = (struct mountsinfo *)malloc(sizeof(struct mountsinfo));
   if (!mounts) {
     PLOGE("Allocate memory for mounts");
 
-    close(write_fd);
-    close(read_fd);
+    reap_mountinfo_child(read_fd, new_pid);
 
     return NULL;
   }
@@ -340,8 +345,7 @@ struct mountsinfo *parse_mountinfo(const char *filename) {
       if (read_loop(read_fd, &mounts->mounts[i].field, sizeof(mounts->mounts[i].field)) != sizeof(mounts->mounts[i].field)) { \
         PLOGE("Read " #field);                                                                                                \
                                                                                                                               \
-        close(write_fd);                                                                                                      \
-        close(read_fd);                                                                                                       \
+        reap_mountinfo_child(read_fd, new_pid);                                                                               \
                                                                                                                               \
         mounts->size = i;                                                                                                     \
         free_mountsinfo(mounts);                                                                                              \
@@ -354,8 +358,7 @@ struct mountsinfo *parse_mountinfo(const char *filename) {
       if (read_loop(read_fd, &var ## _len, sizeof(size_t)) != sizeof(size_t)) {               \
         PLOGE("Read " #var "_len");                                                           \
                                                                                               \
-        close(write_fd);                                                                      \
-        close(read_fd);                                                                       \
+        reap_mountinfo_child(read_fd, new_pid);                                               \
                                                                                               \
         mounts->size = i;                                                                     \
         free_mountsinfo(mounts);                                                              \
@@ -368,8 +371,7 @@ struct mountsinfo *parse_mountinfo(const char *filename) {
         if (!mounts->mounts[i].var) {                                                         \
           PLOGE("Allocate memory for " #var);                                                 \
                                                                                               \
-          close(write_fd);                                                                    \
-          close(read_fd);                                                                     \
+          reap_mountinfo_child(read_fd, new_pid);                                             \
                                                                                               \
           mounts->size = i;                                                                   \
           free_mountsinfo(mounts);                                                            \
@@ -380,8 +382,7 @@ struct mountsinfo *parse_mountinfo(const char *filename) {
         if (read_loop(read_fd, mounts->mounts[i].var, var ## _len) != (ssize_t)var ## _len) { \
           PLOGE("Read " #var);                                                                \
                                                                                               \
-          close(write_fd);                                                                    \
-          close(read_fd);                                                                     \
+          reap_mountinfo_child(read_fd, new_pid);                                             \
                                                                                               \
           mounts->size = i;                                                                   \
           free_mountsinfo(mounts);                                                            \
@@ -398,8 +399,7 @@ struct mountsinfo *parse_mountinfo(const char *filename) {
     if (read_loop(read_fd, &has_more_maps, sizeof(has_more_maps)) != sizeof(has_more_maps)) {
       PLOGE("Read has_more_maps");
 
-      close(write_fd);
-      close(read_fd);
+      reap_mountinfo_child(read_fd, new_pid);
 
       mounts->size = i;
       free_mountsinfo(mounts);
@@ -417,8 +417,7 @@ struct mountsinfo *parse_mountinfo(const char *filename) {
       if (!tmp) {
         PLOGE("Allocate memory for mounts->mounts");
 
-        close(write_fd);
-        close(read_fd);
+        reap_mountinfo_child(read_fd, new_pid);
 
         mounts->size = i;
         free_mountsinfo(mounts);
@@ -442,8 +441,7 @@ struct mountsinfo *parse_mountinfo(const char *filename) {
     if (read_loop(read_fd, &shared, sizeof(shared)) != sizeof(shared)) {
       PLOGE("Read shared");
 
-      close(write_fd);
-      close(read_fd);
+      reap_mountinfo_child(read_fd, new_pid);
 
       mounts->size = i;
       free_mountsinfo(mounts);
@@ -455,8 +453,7 @@ struct mountsinfo *parse_mountinfo(const char *filename) {
     if (read_loop(read_fd, &master, sizeof(master)) != sizeof(master)) {
       PLOGE("Read master");
 
-      close(write_fd);
-      close(read_fd);
+      reap_mountinfo_child(read_fd, new_pid);
 
       mounts->size = i;
       free_mountsinfo(mounts);
@@ -468,8 +465,7 @@ struct mountsinfo *parse_mountinfo(const char *filename) {
     if (read_loop(read_fd, &propagate_from, sizeof(propagate_from)) != sizeof(propagate_from)) {
       PLOGE("Read propagate_from");
 
-      close(write_fd);
-      close(read_fd);
+      reap_mountinfo_child(read_fd, new_pid);
 
       mounts->size = i;
       free_mountsinfo(mounts);
@@ -499,10 +495,7 @@ struct mountsinfo *parse_mountinfo(const char *filename) {
     if (tmp) mounts->mounts = tmp;
   }
 
-  waitpid(new_pid, NULL, 0);
-
-  close(write_fd);
-  close(read_fd);
+  reap_mountinfo_child(read_fd, new_pid);
 
   return mounts;
 }
