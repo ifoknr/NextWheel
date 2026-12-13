@@ -2,6 +2,18 @@
 
 <!-- Each "## vX.Y.Z" section is the release notes and the Telegram post: the Arabic bullets, then a line "**English**" and the same bullets in English. Keep it short (about 760 characters). Commits show IFOKNR only. -->
 
+## v0.0.23
+- إصلاح: قراءة التركيبات ما عادت تترك عملية ثانية شغالة أو تعلّق عند الفشل.
+- إصلاح: إخفاء الخرائط يتحقق من الذاكرة قبل النسخ، فما يطيح التطبيق لو فشل.
+- إصلاح: تحميل الخطوط ما يترك خطأ جافا معلّق.
+- ملف الحالة صار يُقرأ بطريقة وحدة في المكتبة والأداة.
+
+**English**
+- Fix: reading mountinfo no longer leaves a second process running or hangs on failure.
+- Fix: maps hiding checks memory before copying, so a failure no longer crashes the app.
+- Fix: font loading no longer leaves a pending Java exception.
+- The state file is read the same way by the library and the tool.
+
 ## v0.0.22
 - شكل جديد (تصميم 8)، نفس الشكل في أدوات NEXT الثلاث: 13 لون هادي بالفاتح والداكن والأسود، خط ثمانية للعربي، قائمة عايمة، وحركة ناعمة. قوستي أبو السيكل في الواجهة.
 - الواجهة تفتح أسرع بكثير: كل قراءات الجهاز صارت مع بعض.

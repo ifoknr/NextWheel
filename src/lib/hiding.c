@@ -270,11 +270,41 @@ int do_maps_hiding(struct api_table *api_table, JNIEnv *tw_env) {
 
     size_t size = (size_t)(map->addr_end - map->addr_start);
     void *copy = mmap(NULL, size, PROT_WRITE, MAP_ANONYMOUS | MAP_PRIVATE, -1, 0);
-    if ((map->perms & PROT_READ) == 0) mprotect((void *)map->addr_start, size, PROT_READ);
+    if (copy == MAP_FAILED) {
+      PLOGE("MH: Map copy for %p", (void *)map->addr_start);
+
+      continue;
+    }
+
+    bool made_readable = false;
+    if ((map->perms & PROT_READ) == 0) {
+      if (mprotect((void *)map->addr_start, size, PROT_READ) == -1) {
+        PLOGE("MH: Make %p readable", (void *)map->addr_start);
+
+        munmap(copy, size);
+
+        continue;
+      }
+
+      made_readable = true;
+    }
 
     memcpy(copy, (void *)map->addr_start, size);
-    mremap(copy, size, size, MREMAP_MAYMOVE | MREMAP_FIXED, (void *)map->addr_start);
-    mprotect((void *)map->addr_start, size, map->perms);
+
+    /* INFO: On failure the original region is left in place, so it gets its own
+               permissions back instead of staying readable. */
+    if (mremap(copy, size, size, MREMAP_MAYMOVE | MREMAP_FIXED, (void *)map->addr_start) == MAP_FAILED) {
+      PLOGE("MH: Move copy over %p", (void *)map->addr_start);
+
+      munmap(copy, size);
+      if (made_readable) mprotect((void *)map->addr_start, size, map->perms);
+
+      continue;
+    }
+
+    if (mprotect((void *)map->addr_start, size, map->perms) == -1) {
+      PLOGE("MH: Restore permissions of %p", (void *)map->addr_start);
+    }
   }
 
   LOGI("MH: Finished hiding maps traces.");
@@ -391,9 +421,14 @@ int do_custom_font_loading(struct api_table *api_table, JNIEnv *tw_env) {
     LOGI("CFL: Found font cfd: %d", fonts_fds[i]);
   }
 
+  /* INFO: Typeface.nativeWarmUpCache is a private API, so a newer Android can rename
+             or drop it. Every lookup clears the Java exception it leaves behind and
+             skips the feature, so the app starts normally without it. */
   jclass font_class = (*tw_env)->FindClass(tw_env, "android/graphics/Typeface");
   if (font_class == NULL) {
     LOGE("CFL: Failed to find Typeface class");
+
+    (*tw_env)->ExceptionClear(tw_env);
 
     for (size_t j = 0; j < fonts_length; j++) {
       if (fonts_fds[j] == 0) continue;
@@ -427,7 +462,17 @@ int do_custom_font_loading(struct api_table *api_table, JNIEnv *tw_env) {
     char tmp_file_path[PATH_MAX];
     snprintf(tmp_file_path, sizeof(tmp_file_path), "/proc/self/fd/%d", fonts_fds[i]);
 
-    (*tw_env)->CallStaticVoidMethod(tw_env, font_class, native_warm_up_cache, (*tw_env)->NewStringUTF(tw_env, tmp_file_path));
+    jstring font_path = (*tw_env)->NewStringUTF(tw_env, tmp_file_path);
+    if (font_path == NULL) {
+      LOGE("CFL: Failed to create font path string");
+
+      (*tw_env)->ExceptionClear(tw_env);
+
+      goto cleanup;
+    }
+
+    (*tw_env)->CallStaticVoidMethod(tw_env, font_class, native_warm_up_cache, font_path);
+    (*tw_env)->DeleteLocalRef(tw_env, font_path);
 
     if ((*tw_env)->ExceptionCheck(tw_env)) {
       LOGE("CFL: Exception occurred while calling nativeWarmUpCache");
@@ -443,6 +488,8 @@ int do_custom_font_loading(struct api_table *api_table, JNIEnv *tw_env) {
 
     cleanup:
       for (size_t j = 0; j < fonts_length; j++) {
+        if (fonts_fds[j] == 0) continue;
+
         close(fonts_fds[j]);
       }
       free(fonts_fds);

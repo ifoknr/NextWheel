@@ -1,6 +1,3 @@
-/* TODO: See if force umount denylist was set, if so, mark as conflicting modules */
-// Do above by seeing some mount info ig (seeing if tsome mount or smth exists)
-
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -398,49 +395,6 @@ static bool state_file_settled(const struct stat *st) {
   return now.tv_sec - st->st_mtim.tv_sec >= 2;
 }
 
-static int parse_state_file(struct module_state *state) {
-  FILE *fp = fopen("/data/adb/treat_wheel/state", "r");
-  if (!fp) {
-    PLOGE("Open state file");
-
-    return -1;
-  }
-
-  memset(state, 0, sizeof(*state));
-
-  static const struct { const char *key; size_t off; } fields[] = {
-    { "ignoring",                             offsetof(struct module_state, is_ignoring) },
-    { "disable_prop_spoofing",                offsetof(struct module_state, disable_prop_spoofing) },
-    { "disable_gsi_hiding",                   offsetof(struct module_state, disable_gsi_hiding) },
-    { "disable_zygote_mountinfo_leak_fixing", offsetof(struct module_state, disable_zygote_mountinfo_leak_fixing) },
-    { "disable_maps_hiding",                  offsetof(struct module_state, disable_maps_hiding) },
-    { "disable_revanced_mounts_umount",       offsetof(struct module_state, disable_revanced_mounts_umount) },
-    { "disable_custom_font_loading",          offsetof(struct module_state, disable_custom_font_loading) },
-    { "disable_denylist_logic_inversion",     offsetof(struct module_state, disable_denylist_logic_inversion) },
-    { "disable_module_loading_traces_hiding", offsetof(struct module_state, disable_module_loading_traces_hiding) },
-    { "disable_frida_traces_hiding",          offsetof(struct module_state, disable_frida_traces_hiding) }
-  };
-
-  char line[128];
-  while (fgets(line, sizeof(line), fp)) {
-    for (size_t i = 0; i < sizeof(fields) / sizeof(fields[0]); i++) {
-      size_t key_len = strlen(fields[i].key);
-      if (strncmp(line, fields[i].key, key_len) != 0 || line[key_len] != '=') continue;
-
-      bool value = strncmp(line + key_len + 1, "true", strlen("true")) == 0;
-      *(bool *)((char *)state + fields[i].off) = value;
-
-      LOGI("Found %s state: %d", fields[i].key, value);
-
-      break;
-    }
-  }
-
-  fclose(fp);
-
-  return 0;
-}
-
 /* INFO: Custom font caching system. Module fonts only change on reboot, so scan
            /data/adb/modules once, keep the fds open (O_CLOEXEC), and re-send them
            on every spawn instead of re-walking every module and re-opening every
@@ -558,7 +512,7 @@ void zygisk_companion_entry(int module_fd) {
       }
 
       if (!got_cached) {
-        if (parse_state_file(&state) == -1) {
+        if (parse_module_state(TW_STATE_PATH, &state) == -1) {
           goto cleanup;
         }
 

@@ -1,7 +1,7 @@
 id=treat_wheel
 name=NextWheel
-version=v0.0.22
-versionCode=0022
+version=v0.0.23
+versionCode=0023
 author=ifoknr & ThePedroo
 description=A Treat Wheel fork made for NextZygisk - the wheel to reinvent the new light.
 banner=banner.png
