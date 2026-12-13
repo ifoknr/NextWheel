@@ -98,7 +98,17 @@ export function writeState(flags, { clearCrash = false } = {}) {
   return run(`${reset}echo "${state}" > ${STATE_FILE}; sh ${MODDIR}/description.sh`)
 }
 
-export async function getModuleProp(path = `${MODDIR}/module.prop`) {
+/* INFO: NextWheel's own module.prop is read once at start and shared (page subtitles and
+           Home); getEnv(true) reads it again. */
+let ownPropPromise = null
+export function getModuleProp(path = `${MODDIR}/module.prop`, { fresh = false } = {}) {
+  if (path !== `${MODDIR}/module.prop`) return readModuleProp(path)
+  if (!ownPropPromise || fresh) ownPropPromise = readModuleProp(path)
+
+  return ownPropPromise
+}
+
+async function readModuleProp(path) {
   const result = await run(`cat ${path}`)
   const prop = {}
   if (!result.ok) return prop
@@ -123,19 +133,18 @@ export function getRootImpl() {
 async function detectRootImpl() {
   const providers = { KSU: false, APatch: false, Magisk: false }
 
-  const ksuVersion = await run('/data/adb/ksud debug version')
-  if (ksuVersion.ok && ksuVersion.stdout !== 'Kernel Version: 0') providers.KSU = true
-
-  if ((await run('/data/adb/apd --help')).ok) providers.APatch = true
-
+  /* INFO: The probes are independent, so they run at the same time (one round trip to the
+             root shell instead of eight). The result is the same as checking them in turn. */
   const magiskFiles = [ '/sbin/magisk32', '/sbin/magisk64', '/sbin/magisk', '/debug_ramdisk/magisk32', '/debug_ramdisk/magisk64', '/debug_ramdisk/magisk' ]
-  for (const file of magiskFiles) {
-    if ((await run(`${file} -V`)).ok) {
-      providers.Magisk = true
+  const [ ksuVersion, apd, ...magisk ] = await Promise.all([
+    run('/data/adb/ksud debug version'),
+    run('/data/adb/apd --help'),
+    ...magiskFiles.map((file) => run(`${file} -V`))
+  ])
 
-      break
-    }
-  }
+  if (ksuVersion.ok && ksuVersion.stdout !== 'Kernel Version: 0') providers.KSU = true
+  if (apd.ok) providers.APatch = true
+  if (magisk.some((result) => result.ok)) providers.Magisk = true
 
   if (providers.KSU + providers.APatch + providers.Magisk > 1) return 'Multiple'
   if (providers.KSU) return 'KernelSU'
@@ -235,13 +244,21 @@ function capitalize(text) {
 }
 
 async function getDevice() {
-  const rel = await getprop('ro.build.version.release')
-  const sdk = await getprop('ro.build.version.sdk')
-  const abi = await getprop('ro.product.cpu.abi')
-  const model = await getprop('ro.product.model')
-  const marketName = await getprop('ro.product.marketname') || await getprop('ro.product.vendor.marketname')
-  const brand = await getprop('ro.product.manufacturer') || await getprop('ro.product.brand')
-  const kernel = await run('uname -r')
+  /* INFO: All read at once; the fallbacks keep their order (market name, then vendor
+             market name; manufacturer, then brand). */
+  const [ rel, sdk, abi, model, market, vendorMarket, manufacturer, brandProp, kernel ] = await Promise.all([
+    getprop('ro.build.version.release'),
+    getprop('ro.build.version.sdk'),
+    getprop('ro.product.cpu.abi'),
+    getprop('ro.product.model'),
+    getprop('ro.product.marketname'),
+    getprop('ro.product.vendor.marketname'),
+    getprop('ro.product.manufacturer'),
+    getprop('ro.product.brand'),
+    run('uname -r')
+  ])
+  const marketName = market || vendorMarket
+  const brand = manufacturer || brandProp
 
   return {
     model: marketName || [ brand ? capitalize(brand) : '', model ].filter(Boolean).join(' ') || '—',
@@ -253,10 +270,10 @@ async function getDevice() {
 }
 
 /* INFO: KernelSU Next brands itself differently: when its manager is installed, say so. */
-async function refineKsuLabel(label) {
+async function refineKsuLabel(label, nextCheck) {
   if (label !== 'KernelSU') return label
 
-  const next = await run('pm path com.rifsxd.ksunext 2>/dev/null')
+  const next = await (nextCheck || run('pm path com.rifsxd.ksunext 2>/dev/null'))
 
   return next.ok && next.stdout.trim() ? 'KernelSU Next' : label
 }
@@ -271,10 +288,11 @@ async function getZygiskHostVersion() {
 
 async function getIncompatibleModules() {
   const found = []
-  const check = async (id) => await fileExists(`/data/adb/modules/${id}`) || await fileExists(`/data/adb/modules_update/${id}`)
+  const check = async (id) => (await Promise.all([ fileExists(`/data/adb/modules/${id}`), fileExists(`/data/adb/modules_update/${id}`) ])).some(Boolean)
+  const [ assistant, nohello ] = await Promise.all([ check('zygisk_assistant'), check('nohello') ])
 
-  if (await check('zygisk_assistant')) found.push('Zygisk Assistant')
-  if (await check('nohello')) found.push('NoHello')
+  if (assistant) found.push('Zygisk Assistant')
+  if (nohello) found.push('NoHello')
 
   return found
 }
@@ -284,18 +302,28 @@ async function getIncompatibleModules() {
 let envPromise = null
 export function getEnv(reload = false) {
   if (!envPromise || reload) {
+    const fresh = reload && envPromise !== null
     envPromise = (async () => {
-      const prop = await getModuleProp()
-      const rootImplRaw = await getRootImpl()
+      /* INFO: Every read is independent, so they all go out at once. The KernelSU Next
+                 check starts with them and is only used when the root is KernelSU. */
+      const nextCheck = run('pm path com.rifsxd.ksunext 2>/dev/null')
+      const [ prop, rootImplRaw, zygiskHost, device, disabled, incompatible ] = await Promise.all([
+        getModuleProp(undefined, { fresh }),
+        getRootImpl(),
+        getZygiskHostVersion(),
+        getDevice(),
+        fileExists(`${MODDIR}/disable`),
+        getIncompatibleModules()
+      ])
 
       return {
         version: prop.version || '???',
-        zygiskHost: await getZygiskHostVersion(),
+        zygiskHost,
         rootImplRaw,
-        rootImpl: rootImplRaw && rootImplRaw !== 'Multiple' ? await refineKsuLabel(rootImplRaw) : rootImplRaw,
-        device: await getDevice(),
-        disabled: await fileExists(`${MODDIR}/disable`),
-        incompatible: await getIncompatibleModules()
+        rootImpl: rootImplRaw && rootImplRaw !== 'Multiple' ? await refineKsuLabel(rootImplRaw, nextCheck) : rootImplRaw,
+        device,
+        disabled,
+        incompatible
       }
     })()
   }
@@ -339,10 +367,14 @@ export async function readZygiskHealth() {
   /* INFO: known: state.json was read. loaded: NextZygisk loaded NextWheel at boot. */
   const health = { down: false, reason: '', umountOff: false, known: false, loaded: false, present: false }
 
-  health.umountOff = await fileExists('/data/adb/nextzygisk/umount_disabled')
-  health.present = await fileExists('/data/adb/modules/rezygisk')
+  const [ umountOff, present, result ] = await Promise.all([
+    fileExists('/data/adb/nextzygisk/umount_disabled'),
+    fileExists('/data/adb/modules/rezygisk'),
+    run('cat /data/adb/rezygisk/state.json')
+  ])
+  health.umountOff = umountOff
+  health.present = present
 
-  const result = await run('cat /data/adb/rezygisk/state.json')
   if (!result.ok || !result.stdout) return health
 
   let state
@@ -373,9 +405,8 @@ export async function readZygiskHealth() {
 
 /* INFO: NextSUSFS publishes its state in a status file. */
 export async function readSusfs() {
-  if (!(await fileExists('/data/adb/modules/nextsusfs'))) return { present: false, working: false }
-
-  const status = await run('cat /data/adb/nextsusfs/status')
+  const [ present, status ] = await Promise.all([ fileExists('/data/adb/modules/nextsusfs'), run('cat /data/adb/nextsusfs/status') ])
+  if (!present) return { present: false, working: false }
 
   return { present: true, working: status.ok && status.stdout.trim() === 'working' }
 }

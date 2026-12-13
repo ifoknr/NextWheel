@@ -310,15 +310,18 @@ async function refresh({ full = false } = {}) {
     const strings = await getStrings('home')
     if (!strings) return
 
-    env = await getEnv(full && env !== null)
-    uptime = await getUptime(strings)
-
-    const [ stateRead, status, zygisk, susfs ] = await Promise.all([
+    /* INFO: Every read goes out at once; the first screen waits for one round trip. */
+    const [ envRead, uptimeRead, stateRead, status, zygisk, susfs ] = await Promise.all([
+      getEnv(full && env !== null),
+      getUptime(strings),
       readState(),
       run(`cat ${STATUS_FILE}`),
       readZygiskHealth(),
       readSusfs()
     ])
+
+    env = envRead
+    uptime = uptimeRead
 
     if (!isActive()) return
 

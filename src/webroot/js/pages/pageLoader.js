@@ -3,7 +3,7 @@ import { exec, toast } from '../kernelsu.js'
 import { loadNavbar, setNavbar, whichCurrentPage } from './navbar.js'
 import { runMainPageTransition, runMiniPageEnter, runMiniPageLeave, runPageEnter } from './animator.js'
 import { kitIcon } from '../../kit/kit.js'
-import { getModuleProp } from '../nw.js'
+import { getEnv, getModuleProp } from '../nw.js'
 import tool from '../../tool.js'
 
 /* INFO: Prototypes */
@@ -283,11 +283,10 @@ async function loadPages() {
   await Promise.all(allPages.map(async (page) => {
     if (document.getElementById(`${page}_content`)) return
 
-    const [ pageHTML, pageJSScripts, cssData ] = await Promise.all([ loadHTML(page), getPageScripts(page), getPageCSS(page) ])
+    /* INFO: The page module is fetched together with its HTML and CSS. It is still loaded
+               before the page is added, so a page whose script fails is not added half way. */
+    const [ pageHTML, pageJSScripts, cssData, module ] = await Promise.all([ loadHTML(page), getPageScripts(page), getPageCSS(page), importPageJS(page) ])
     if (pageHTML === false || pageJSScripts === false) throw new Error(`Error loading page ${page}`)
-
-    /* INFO: Load the module first: a page whose script fails is not added half way. */
-    const module = await importPageJS(page)
 
     const pageSpecificContent = document.createElement('div')
     pageSpecificContent.id = `${page}_content`
@@ -634,6 +633,11 @@ function showLoadError() {
 }
 
 async function start() {
+  /* INFO: Warm up what Home needs first (device facts and the strings) while the page
+             files are still loading, instead of after them. Both are cached promises. */
+  getEnv().catch(() => {})
+  getStrings('home').catch(() => {})
+
   try {
     await loadPages()
   } catch (error) {
