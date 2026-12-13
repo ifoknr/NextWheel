@@ -28,7 +28,7 @@ void set_prop_if_diff(const char *prop, const char *value) {
   char current_value[PROP_VALUE_MAX];
   get_prop(prop, current_value);
 
-  /* TODO: If it doesn't exist, we should NOT set it */
+  /* INFO: A prop that does not exist reads as empty; never create it. */
   if (current_value[0] == '\0') return;
 
   if (strcmp(current_value, value) != 0)
@@ -39,7 +39,7 @@ void set_prop_if_match(const char *prop, const char *value, const char *needle) 
   char current_value[PROP_VALUE_MAX];
   get_prop(prop, current_value);
 
-  /* TODO: If it doesn't exist, we should NOT set it */
+  /* INFO: A prop that does not exist reads as empty; never create it. */
   if (current_value[0] == '\0') return;
 
   if (strcmp(current_value, needle) == 0)

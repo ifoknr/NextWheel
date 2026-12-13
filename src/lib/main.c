@@ -1,6 +1,3 @@
-/* TODO: See if force umount denylist was set, if so, mark as conflicting modules */
-// Do above by seeing some mount info ig (seeing if tsome mount or smth exists)
-
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
