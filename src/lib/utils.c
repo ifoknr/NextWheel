@@ -37,7 +37,8 @@ bool str_ends_with(const char *str, const char *needle) {
   return strncmp(str + str_len - needle_len, needle, needle_len) == 0;
 }
 
-/* INFO: Comparison without able to side channel attack */
+/* INFO: Plain string equality. It is not constant time: it returns early when the
+           lengths differ, and no caller compares secrets. */
 bool str_equal(const char *str1, const char *str2) {
   bool is_equal = true;
 
